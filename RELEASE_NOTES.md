@@ -1,3 +1,13 @@
+# Mentegraf v2.7.0 — Release Notes
+
+## Word does the lists: captions, cross-references, indexes
+
+- In a Word file the numbers of figures and tables are Word caption fields (SEQ), each label on its own ("Şekil", "Resim", "Tablo"), and `@fig:` / `@res:` / `@tbl:` references are Word cross-references (REF fields to bookmarks). Editing the book in Word and updating the fields (Ctrl+A, F9) renumbers everything, and Word's own Insert Table of Figures works with these labels. EPUB and Markdown keep plain numbers as before.
+- **Pictures (Resim):** a node type of its own for photographs and plates, numbered apart from figures ("Resim 1", "Resim 2"…). The figure picker has **+ Picture (photograph)…**; ids start with `res:`, references are written `@res:…`. A figure whose node is later made a Resim keeps its `fig:` id and is still numbered as a picture. The preview numbers them the same way.
+- **Lists and indexes of a Word book** (Settings → Export): lists of figures, pictures and tables after the contents; an index of terms and an index of names (people, institutions, events) at the end, after the references. They are Word fields (TOC \c, INDEX \f) that Word fills with page numbers when the file is opened and it asks to update the fields; an empty list or index is left out. The indexes have two columns, letter headings and Turkish (or English) sort order.
+- **Index marks by hand:** select words and press **Ctrl+Shift+D** (index of terms) or **Ctrl+Shift+N** (index of names), also in the highlighter menu. The text gets `[words]{.dizin}` / `[words]{.kisi}`, shown with a dotted underline; the same key inside a mark takes it off. `ad="…"` names the entry, `alt="…"` makes a subentry (`[olumsuz döngü]{.dizin ad="Geri besleme" alt="olumsuz"}`). They become Word index entries (XE fields); in EPUB only the words remain, the single Markdown file keeps the marks as written.
+- **Index marks from the map:** when a Word book is compiled, the first place in each paragraph where a term, concept or idea node, or a person, institution or event node, is named gets an index entry. Names in parentheses count too ("Geri besleme (geribildirim)"), so do Turkish suffixes (geri beslemenin, karmaşıklığın; for people only after an apostrophe: Peirce'in). People are entered surname first ("Peirce, Charles Sanders"). Headings, figure lines, code, citations and web addresses are not read. The texts themselves are not changed. A node stays out with the new box in the node panel (Show in the index of terms / names); the whole step can be switched off in Settings.
+
 # Mentegraf v2.6.0 — Release Notes
 
 ## Replace, one hit at a time

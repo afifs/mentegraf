@@ -36,7 +36,9 @@ function docxEntry(file, name) {
   }
   return null
 }
-const words = xml => (xml || '').replace(/<w:tab\/>/g, ' ').replace(/<[^>]+>/g, '')
+// What Word shows: field instructions (SEQ, REF, XE…) are not text.
+const spawnText = file => require('child_process').spawnSync(Exporter.findPandoc(), ['-t', 'plain', '--wrap=none', file], { encoding: 'utf8' }).stdout
+const words = xml => (xml || '').replace(/<w:instrText[^>]*>[\s\S]*?<\/w:instrText>/g, '').replace(/<w:tab\/>/g, ' ').replace(/<[^>]+>/g, '')
 
 const LIB = [
   { id: 'wiener1948', type: 'book', title: 'Cybernetics', author: [{ family: 'Wiener', given: 'Norbert' }], issued: { 'date-parts': [[1948]] }, publisher: 'MIT Press' },
@@ -193,6 +195,47 @@ const TEXT = [
     await Exporter.exportDocx({ projectDir: dir, fragmentPath: 'manuscript/giris.md', text: '# Giriş\n\nÇağdaş düşünce.', lang: 'tr', outFile: out })
     assert.ok(fs.existsSync(out))
     assert.ok(words(docxEntry(out, 'word/document.xml')).includes('Çağdaş düşünce.'))
+  })
+
+  await test('Word: captions are SEQ fields per label (Şekil, Resim, Tablo), references are REF fields, index marks XE fields', async () => {
+    if (!Exporter.pandocInfo().ok) skip('Pandoc 2.17+ not installed')
+    Exporter.BBT.port = 1
+    const dir = tmp()
+    fs.mkdirSync(path.join(dir, 'assets'), { recursive: true })
+    const png = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010802000000907753de0000000c4944415408d763f8cfc000000301010018dd8db00000000049454e44ae426082', 'hex')
+    fs.writeFileSync(path.join(dir, 'assets', 'a.png'), png)
+    const text = '# Giriş\n\n@fig:a-1, @res:b-2 ve @fig:c-3.\n\n![Döngü](../assets/a.png){#fig:a-1}\n\n![Foto](../assets/a.png){#res:b-2}\n\n![Eski foto](../assets/a.png){#fig:c-3}\n\n' +
+      '[olumsuz döngü]{.dizin ad="Geri besleme" alt="olumsuz"} ve [Wiener]{.kisi ad="Wiener, Norbert"}; [a:b]{.dizin}.\n'
+    const out = path.join(dir, 'w.docx')
+    await Exporter.render({ projectDir: dir, text, lang: 'tr', outFile: out, format: 'docx', resourceDirs: [dir], pictures: ['fig:c-3'],
+      lists: { fig: true, res: true, tbl: true, t: true, k: false } })
+    const xml = docxEntry(out, 'word/document.xml'), doc = words(xml)
+    const instr = (xml.match(/<w:instrText[^>]*>([^<]*)<\/w:instrText>/g) || []).map(s => s.replace(/<[^>]+>/g, '').trim())
+    assert.ok(doc.includes('Şekil 1, Resim 1 ve Resim 2.'), 'references: ' + doc.slice(0, 300))
+    assert.ok(doc.includes('Şekil 1. Döngü') && doc.includes('Resim 1. Foto') && doc.includes('Resim 2. Eski foto'), 'captions: a figure made a picture is numbered as one')
+    assert.deepStrictEqual(instr.filter(s => s.startsWith('SEQ')), ['SEQ Şekil \\* ARABIC', 'SEQ Resim \\* ARABIC', 'SEQ Resim \\* ARABIC'])
+    assert.strictEqual(instr.filter(s => /^REF _RefMg\d+ \\h$/.test(s)).length, 3, 'REF fields')
+    assert.ok(/<w:bookmarkStart w:id="\d+" w:name="_RefMg1"\/>/.test(xml), 'bookmark for the reference')
+    assert.ok(instr.includes('XE "Geri besleme:olumsuz" \\f "t"') && instr.includes('XE "Wiener, Norbert" \\f "k"') && instr.includes('XE "a\\:b" \\f "t"'), instr.join(' | '))
+    assert.ok(doc.includes('olumsuz döngü ve Wiener; a:b.'), 'marked words stay as they are')
+    // lists: figures and pictures after the contents, no list of tables (none in the text), index of terms at the end, no index of names (off)
+    assert.ok(instr.includes('TOC \\h \\z \\c "Şekil"') && instr.includes('TOC \\h \\z \\c "Resim"') && !instr.some(s => s.includes('"Tablo"')), instr.join(' | '))
+    assert.ok(instr.includes('INDEX \\c "2" \\z "1055" \\h "A" \\f "t"') && !instr.some(s => /INDEX .*\\f "k"/.test(s)), instr.join(' | '))
+    assert.ok(doc.indexOf('Şekiller') < doc.indexOf('Giriş') && doc.indexOf('Terim Dizini') > doc.indexOf('Eski foto'), 'places of the lists')
+    assert.ok(/<w:fldChar w:fldCharType="begin" w:dirty="true"\/><\/w:r><w:r><w:instrText xml:space="preserve"> INDEX/.test(xml), 'Word refreshes the index on opening')
+    assert.deepStrictEqual(Exporter.citeKeys(text), [], 'figure and picture references are not sent to Zotero')
+  })
+
+  await test('EPUB: plain numbers and references, index marks leave only their words', async () => {
+    if (!Exporter.pandocInfo().ok) skip('Pandoc 2.17+ not installed')
+    Exporter.BBT.port = 1
+    const dir = tmp(), out = path.join(dir, 'e.epub')
+    const text = '# Bir\n\n[Geri besleme]{.dizin} ve [Peirce]{.kisi}.\n'
+    await Exporter.render({ projectDir: dir, text, lang: 'tr', outFile: out, format: 'epub', resourceDirs: [dir], lists: { t: true, k: true } })
+    const buf = fs.readFileSync(out)
+    assert.ok(buf.length > 0)
+    const html = spawnText(out)
+    assert.ok(html.includes('Geri besleme ve Peirce.') && !html.includes('Dizin'), html)
   })
 
   console.log(passed + ' passed' + (skipped ? ', ' + skipped + ' skipped' : '') + (process.exitCode ? ', some FAILED' : ''))

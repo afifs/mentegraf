@@ -34,7 +34,7 @@ const plain = file => spawnSync(Exporter.findPandoc(), ['-t', 'plain', '--wrap=n
 // The paragraphs of a .docx as plain text, read from the file itself. Reading it back with
 // Pandoc depends on its version: from 3.12 on, a figure read from a .docx is shown in plain
 // text by its alt text only, without the caption Mentegraf wrote.
-const docxText = file => docxEntry(file, 'word/document.xml').replace(/<\/w:p>/g, '\n').replace(/<w:tab\/>/g, '\t').replace(/<[^>]+>/g, '')
+const docxText = file => docxEntry(file, 'word/document.xml').replace(/<w:instrText[^>]*>[\s\S]*?<\/w:instrText>/g, '').replace(/<\/w:p>/g, '\n').replace(/<w:tab\/>/g, '\t').replace(/<[^>]+>/g, '')
   .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&')
 const native = file => spawnSync(Exporter.findPandoc(), ['-t', 'native', file], { encoding: 'utf8' }).stdout
 

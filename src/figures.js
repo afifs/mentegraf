@@ -1,17 +1,23 @@
 // figures.js — figures (images) and tables (CSV) as graph nodes, used in texts.
 //
-// Every image or CSV that enters a text becomes a node of type "figure" (Şekil) or
-// "table" (Tablo) that owns a file in <project>/assets. The text gets standard
+// Every image or CSV that enters a text becomes a node of type "figure" (Şekil), "picture"
+// (Resim) or "table" (Tablo) that owns a file in <project>/assets. The text gets standard
 // Pandoc Markdown:  ![Caption](../assets/file.png){#fig:caption-ab12}
 // and references to it are written  @fig:caption-ab12  (numbered at export).
+// Pictures (photographs, plates) are numbered apart from figures: "Resim 1", "Resim 2"… Their ids
+// start with res: when made as pictures; a figure whose node is later made a Resim keeps its id
+// and is numbered as a picture all the same (the node's type decides, see pictureIds).
 /* global cy, L, snapshot, mkNode, catById, categories, Writer, ProjectFormat */
 var Figures = (function () {
   'use strict'
 
   var TYPES = [
     { id: 'figure', tr: 'Şekil', en: 'Figure', color: '#5b8fb0', svgPath: 'M2 20l6-8 4 5 3-4 7 7H2zM16 4a3 3 0 1 1 0 6 3 3 0 0 1 0-6z' },
-    { id: 'table', tr: 'Tablo', en: 'Table', color: '#7a9a5a', svgPath: 'M3 3h8v5H3zM13 3h8v5h-8zM3 10h8v5H3zM13 10h8v5h-8zM3 17h8v4H3zM13 17h8v4h-8z' }
+    { id: 'table', tr: 'Tablo', en: 'Table', color: '#7a9a5a', svgPath: 'M3 3h8v5H3zM13 3h8v5h-8zM3 10h8v5H3zM13 10h8v5h-8zM3 17h8v4H3zM13 17h8v4h-8z' },
+    { id: 'picture', tr: 'Resim', en: 'Picture', color: '#b07a4f', svgPath: 'M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1zm8 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z' }
   ]
+  var PREFIX = { figure: 'fig:', picture: 'res:', table: 'tbl:' }
+  function isFigKind(type) { return type === 'figure' || type === 'picture' || type === 'table' }
   var IMAGE_EXT = { png: 1, jpg: 1, jpeg: 1, gif: 1, webp: 1, svg: 1 }
   var base = null                          // file:// URL of the project folder, ending in /
   var bound = false
@@ -37,7 +43,7 @@ var Figures = (function () {
     TYPES.forEach(function (t) { if (!catById(t.id)) categories.push(JSON.parse(JSON.stringify(t))) })
   }
 
-  function isAssetNode(n) { return n && n.length && (n.data('type') === 'figure' || n.data('type') === 'table') && n.data('asset') }
+  function isAssetNode(n) { return n && n.length && isFigKind(n.data('type')) && n.data('asset') }
 
   function hostNode() {
     var c = Writer.current && Writer.current()
@@ -51,16 +57,17 @@ var Figures = (function () {
     cy.add({ data: { id: ProjectFormat.newId('e'), source: host.id(), target: n.id(), weight: 3, edgeType: 'contains', note: '' } })
   }
 
-  // a = { rel, kind, name } from the main process
-  function createNode(a) {
+  // a = { rel, kind, name } from the main process; as: 'picture' to make an image a Resim
+  function createNode(a, as) {
     var host = hostNode()
     var p = host ? host.position() : (function () { var e = cy.extent(); return { x: (e.x1 + e.x2) / 2, y: (e.y1 + e.y2) / 2 } })()
     var ang = Math.random() * Math.PI * 2
     var n = mkNode(p.x + Math.cos(ang) * 140, p.y + Math.sin(ang) * 140)
-    var cat = catById(a.kind)
-    var label = a.name && !/^(gorsel|image|pasted)/i.test(a.name) ? a.name : L(a.kind === 'table' ? 'newTable' : 'newFigure')
-    n.data({ label: label, type: a.kind, color: cat ? cat.color : '#888', asset: a.rel })
-    n.data('figId', (a.kind === 'table' ? 'tbl:' : 'fig:') + slug(label) + '-' + tail(n.id()))
+    var kind = as === 'picture' && a.kind === 'figure' ? 'picture' : a.kind
+    var cat = catById(kind)
+    var label = a.name && !/^(gorsel|image|pasted)/i.test(a.name) ? a.name : L(kind === 'table' ? 'newTable' : kind === 'picture' ? 'newPicture' : 'newFigure')
+    n.data({ label: label, type: kind, color: cat ? cat.color : '#888', asset: a.rel })
+    n.data('figId', PREFIX[kind] + slug(label) + '-' + tail(n.id()))
     link(host, n)
     return n
   }
@@ -86,7 +93,7 @@ var Figures = (function () {
     else r = await api().assetImport(src.kind)
     if (!r || r.canceled) return null
     if (r.error) { alert(r.error === 'untitled' ? L('saveFirst') : L('figError') + '\n\n' + (r.message || '')); return null }
-    var n = createNode(r)
+    var n = createNode(r, src.kind)
     insertNode(n)
     return n
   }
@@ -161,7 +168,7 @@ var Figures = (function () {
     box.className = 'fpick'
     box.innerHTML = '<input class="fsearch" placeholder="' + esc(L('figSearch')) + '">' +
       '<div class="flist">' + rows('') + '</div>' +
-      '<div class="fnew"><button data-new="figure">' + esc(L('figNewImage')) + '</button><button data-new="table">' + esc(L('figNewTable')) + '</button></div>'
+      '<div class="fnew"><button data-new="figure">' + esc(L('figNewImage')) + '</button><button data-new="picture">' + esc(L('figNewPicture')) + '</button><button data-new="table">' + esc(L('figNewTable')) + '</button></div>'
     $('writer').appendChild(box)
     var r = btn.getBoundingClientRect(), w = $('writer').getBoundingClientRect()
     box.style.top = (r.bottom - w.top + 4) + 'px'
@@ -197,33 +204,42 @@ var Figures = (function () {
   function markCaptions(html) { return String(html).split('<p><em>' + CAP).join('<p class="pv-cap"><em>').split(CAP).join('') }
   function isAssetUrl(u) { return !!(base && typeof u === 'string' && u.indexOf(base + 'assets/') === 0) }
 
+  // Ids of the figures that are pictures (Resim), numbered apart at export.
+  function pictureIds() {
+    if (!window.cy) return []
+    return cy.nodes().filter(function (n) { return n.data('type') === 'picture' && n.data('figId') }).map(function (n) { return String(n.data('figId')) })
+  }
+
   // Markdown for the read-only preview: numbered captions, images from the project, CSV placeholders,
-  // @fig:/@tbl: references as "Şekil N".
+  // @fig:/@res:/@tbl: references as "Şekil N", "Resim N".
   function previewMarkdown(text) {
-    var nums = {}, nf = 0, nt = 0, FIG = L('figWord'), TBL = L('tblWord')
+    var nums = {}, nf = 0, np = 0, nt = 0, FIG = L('figWord'), RES = L('resWord'), TBL = L('tblWord')
+    var pics = {}
+    pictureIds().forEach(function (id) { pics[id] = true })
     var out = String(text).replace(/^!\[([^\]]*)\]\(([^)\s]+)\)(\{[^}\n]*\})?[ \t]*$/gm, function (all, cap, src, attrs) {
-      var id = attrs ? (/#((?:fig|tbl):[^\s}]+)/.exec(attrs) || [])[1] : null
+      var id = attrs ? (/#((?:fig|res|tbl):[^\s}]+)/.exec(attrs) || [])[1] : null
       var csv = /\.csv$/i.test(src)
-      var label = csv ? TBL + ' ' + (++nt) : FIG + ' ' + (++nf)
+      var pic = !csv && id && (/^res:/.test(id) || pics[id])
+      var label = csv ? TBL + ' ' + (++nt) : pic ? RES + ' ' + (++np) : FIG + ' ' + (++nf)
       if (id) nums[id] = label
       if (csv) return '> **' + label + '.** ' + cap + '  \n> _' + L('csvTable') + ': ' + src.split('/').pop() + '_'
       return '![' + cap + '](' + (assetUrl(src) || src) + ')\n\n_' + CAP + label + '. ' + cap + '_'
     })
-    return out.replace(/@((?:fig|tbl):[A-Za-z0-9_.:-]*[A-Za-z0-9_])/g, function (all, id) { return nums[id] || all })
+    return out.replace(/@((?:fig|res|tbl):[A-Za-z0-9_.:-]*[A-Za-z0-9_])/g, function (all, id) { return nums[id] || all })
   }
 
-  function isFigType(n) { return n && n.length && n.isNode && n.isNode() && (n.data('type') === 'figure' || n.data('type') === 'table') }
+  function isFigType(n) { return n && n.length && n.isNode && n.isNode() && isFigKind(n.data('type')) }
 
   // Give a figure/table node a file (or a new one): a node made in the map, or one whose file changes.
   async function attachFile(n) {
     if (!isFigType(n) || !api() || !api().assetImport) return null
-    var kind = n.data('type')
+    var kind = n.data('type'), fileKind = kind === 'picture' ? 'figure' : kind
     var r = await api().assetImport(kind)
     if (!r || r.canceled) return null
     if (r.error) { alert(r.error === 'untitled' ? L('saveFirst') : L('figError') + '\n\n' + (r.message || '')); return null }
-    if (r.kind !== kind) { alert(L('figError')); return null }
+    if (r.kind !== fileKind) { alert(L('figError')); return null }
     n.data('asset', r.rel)
-    if (!n.data('figId')) n.data('figId', (kind === 'table' ? 'tbl:' : 'fig:') + slug(n.data('label')) + '-' + tail(n.id()))
+    if (!n.data('figId')) n.data('figId', PREFIX[kind] + slug(n.data('label')) + '-' + tail(n.id()))
     snapshot()
     updatePanel(n)
     return r.rel
@@ -239,7 +255,7 @@ var Figures = (function () {
         html = '<div class="nanone">' + esc(L(n.data('type') === 'table' ? 'figNoTable' : 'figNoFile')) + '</div>' +
           '<button class="bt naattach" data-act="attach">' + esc(L(n.data('type') === 'table' ? 'figNewTable' : 'figNewImage')) + '</button>'
       } else {
-        var thumb = n.data('type') === 'figure' && url ? '<img src="' + esc(url) + '" alt="">' : '<div class="nacsv">' + esc(L('csvTable')) + '</div>'
+        var thumb = n.data('type') !== 'table' && url ? '<img src="' + esc(url) + '" alt="">' : '<div class="nacsv">' + esc(L('csvTable')) + '</div>'
         html = thumb + '<div class="napath">' + esc(rel) + ' <button class="nachange" data-act="attach">' + esc(L('figChange')) + '</button></div>' +
           '<div class="naref" title="' + esc(L('figRefTip')) + '">@' + esc(n.data('figId')) + '</div>'
       }
@@ -269,7 +285,7 @@ var Figures = (function () {
   return {
     init: init, ensureTypes: ensureTypes, openPicker: openPicker, closePicker: closePicker,
     onPaste: onPaste, onDrop: onDrop, addAsset: addAsset, insertNode: insertNode, insertRef: insertRef,
-    previewMarkdown: previewMarkdown, markCaptions: markCaptions, isAssetUrl: isAssetUrl, updatePanel: updatePanel, attachFile: attachFile,
+    previewMarkdown: previewMarkdown, markCaptions: markCaptions, pictureIds: pictureIds, isAssetUrl: isAssetUrl, updatePanel: updatePanel, attachFile: attachFile,
     _setBase: function (u) { base = u }, _slug: slug
   }
 })()

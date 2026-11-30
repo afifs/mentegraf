@@ -86,6 +86,9 @@ var Writer = (function () {
       '.cm-hl-end': { fontSize: '0', cursor: 'pointer' },
       '.cm-hl-end::after': { content: "'✓'", fontSize: '11px', fontFamily: "'DM Sans', sans-serif", fontWeight: '700', color: '#8a6d00', background: 'rgba(255,214,0,0.55)', borderRadius: '8px', padding: '0 5px', marginLeft: '2px', verticalAlign: '2px' },
       '.cm-hl-end:hover::after': { background: '#e0b800', color: '#fff' },
+      '.cm-idx': { borderBottom: '1.5px dotted #3f7fa8' },
+      '.cm-idx-k': { borderBottom: '1.5px dotted #7a68b3' },
+      '.cm-idx-tag': { color: 'var(--dim)', fontFamily: "'DM Sans', sans-serif", fontSize: '0.72em' },
       '.cm-pid-arg': { cursor: 'pointer', color: '#c0683f !important' },
       '.cm-pid-arg::after': { content: 'attr(data-arg)', marginLeft: '4px', padding: '0 5px', borderRadius: '8px', background: 'rgba(192,104,63,0.14)', color: '#a0532f', fontFamily: "'DM Sans', sans-serif", fontSize: '11px' }
     })
@@ -103,6 +106,7 @@ var Writer = (function () {
       lensPlugin(),
       argPlugin(),
       hlPlugin(),
+      idxPlugin(),
       spellPlugin(),
       CM.syntaxHighlighting(hl),
       CM.search({ top: true }),
@@ -148,6 +152,8 @@ var Writer = (function () {
         { key: 'Mod-Shift-a', run: acceptMark, preventDefault: true },
         { key: 'Mod-Shift-y', run: addMark, preventDefault: true },
         { key: 'Mod-Shift-m', run: nextMark, preventDefault: true },
+        { key: 'Mod-Shift-d', run: function (v) { return indexMark(v, 'dizin') }, preventDefault: true },
+        { key: 'Mod-Shift-n', run: function (v) { return indexMark(v, 'kisi') }, preventDefault: true },
         { key: 'Mod-e', run: function () { togglePreview(); return true }, preventDefault: true },
         { key: 'Mod-Shift-g', run: function () { run('figure'); return true }, preventDefault: true },
         { key: 'Mod-Shift-k', run: function () { run('claim'); return true }, preventDefault: true },
@@ -317,6 +323,68 @@ var Writer = (function () {
     return true
   }
 
+  // ───────── index marks: [words]{.dizin}, [words]{.kisi} ─────────
+  // Words marked for the book's index (terms) or its index of names (people, institutions…).
+  // ad="…" spells the entry out when it differs from the words. In a Word book they become index
+  // entries; the map adds its own marks when the book is compiled (indexer.js).
+
+  var IDX_RE = /\[((?:[^\[\]\n]|\[[^\[\]\n]*\])*)\]\{([^}\n]*\.(dizin|kisi)\b[^}\n]*)\}/g
+
+  function idxInText(text, offset) {
+    var out = [], m
+    IDX_RE.lastIndex = 0
+    while ((m = IDX_RE.exec(text))) out.push({ from: offset + m.index, to: offset + m.index + m[0].length, inner: m[1], attrs: m[2], kind: m[3] })
+    return out
+  }
+
+  function idxPlugin() {
+    var tag = CM.Decoration.mark({ class: 'cm-idx-tag', attributes: { spellcheck: 'false' } })
+    function find(v) {
+      var ranges = []
+      v.visibleRanges.forEach(function (r) {
+        for (var pos = r.from; pos <= r.to;) {
+          var l = v.state.doc.lineAt(pos)
+          if (/\.(dizin|kisi)\b/.test(l.text)) idxInText(l.text, l.from).forEach(function (m) {
+            var bodyEnd = m.from + 1 + m.inner.length
+            var ad = /\bad="([^"]*)"/.exec(m.attrs)
+            var tip = L(m.kind === 'kisi' ? 'idxNameTip' : 'idxTermTip').replace('%s', ad ? ad[1] : m.inner)
+            ranges.push(tag.range(m.from, m.from + 1))
+            if (bodyEnd > m.from + 1) ranges.push(CM.Decoration.mark({ class: m.kind === 'kisi' ? 'cm-idx-k' : 'cm-idx', attributes: { title: tip } }).range(m.from + 1, bodyEnd))
+            ranges.push(tag.range(bodyEnd, m.to))
+          })
+          pos = l.to + 1
+        }
+      })
+      return CM.Decoration.set(ranges, true)
+    }
+    return CM.ViewPlugin.fromClass(class {
+      constructor(v) { this.decorations = find(v) }
+      update(u) { if (u.docChanged || u.viewportChanged) this.decorations = find(u.view) }
+    }, { decorations: function (v) { return v.decorations } })
+  }
+
+  // Mark the selected words for the index (kind 'dizin') or the index of names ('kisi').
+  // With the cursor in a mark of that kind, the mark is taken off and the words stay.
+  function indexMark(v, kind) {
+    if (!current || (previewOn && v === primary.view)) return false
+    var st = v.state, r = st.selection.main
+    var line = st.doc.lineAt(r.head)
+    var inside = idxInText(line.text, line.from).filter(function (m) { return r.from >= m.from && r.to <= m.to })[0]
+    if (inside) {
+      var bodyEnd = inside.from + 1 + inside.inner.length
+      v.dispatch({ changes: [{ from: inside.from, to: inside.from + 1, insert: '' }, { from: bodyEnd, to: inside.to, insert: '' }], userEvent: 'input' })
+      flash(L('idxRemoved'))
+      return true
+    }
+    if (r.empty) { flash(L('idxSelectFirst')); return true }
+    if (/\n/.test(st.sliceDoc(r.from, r.to))) { flash(L('idxOneLine')); return true }
+    var tagText = ']{.' + kind + '}'
+    v.dispatch({ changes: [{ from: r.from, insert: '[' }, { from: r.to, insert: tagText }],
+      selection: { anchor: r.to + 1 + tagText.length }, userEvent: 'input' })
+    flash(L(kind === 'kisi' ? 'idxNameAdded' : 'idxTermAdded'))
+    return true
+  }
+
   // Highlight the selected words as a change to read later: [words]{.mark}.
   function addMark(v) {
     if (!current || (previewOn && v === primary.view)) return false
@@ -350,8 +418,11 @@ var Writer = (function () {
     m.id = 'markMenu'
     m.className = 'bmenu argmenu'
     m.innerHTML = '<div class="mm-count">' + escapeHtml(n ? L('markCount').replace('%n', n) : L('markNone')) + '</div>' +
-      [['add', 'markAdd', 'Ctrl+Shift+Y'], ['accept', 'markAcceptHere', 'Ctrl+Shift+A'], ['next', 'markNext', 'Ctrl+Shift+M'], ['all', 'markAcceptAll', '']].map(function (x) {
-        return '<button data-mk="' + x[0] + '"' + (n || x[0] === 'add' ? '' : ' disabled') + '><span>' + escapeHtml(L(x[1])) + '</span>' + (x[2] ? '<kbd>' + x[2] + '</kbd>' : '') + '</button>'
+      [['add', 'markAdd', 'Ctrl+Shift+Y'], ['accept', 'markAcceptHere', 'Ctrl+Shift+A'], ['next', 'markNext', 'Ctrl+Shift+M'], ['all', 'markAcceptAll', ''],
+        null, ['dizin', 'idxTermAdd', 'Ctrl+Shift+D'], ['kisi', 'idxNameAdd', 'Ctrl+Shift+N']].map(function (x) {
+        if (!x) return '<div class="mm-sep"></div>'
+        var on = n || x[0] === 'add' || x[0] === 'dizin' || x[0] === 'kisi'
+        return '<button data-mk="' + x[0] + '"' + (on ? '' : ' disabled') + '><span>' + escapeHtml(L(x[1])) + '</span>' + (x[2] ? '<kbd>' + x[2] + '</kbd>' : '') + '</button>'
       }).join('')
     $('writer').appendChild(m)
     var r = btn.getBoundingClientRect(), w = $('writer').getBoundingClientRect()
@@ -365,6 +436,7 @@ var Writer = (function () {
       if (b.dataset.mk === 'add') addMark(view)
       else if (b.dataset.mk === 'accept') acceptMark(view)
       else if (b.dataset.mk === 'next') nextMark(view)
+      else if (b.dataset.mk === 'dizin' || b.dataset.mk === 'kisi') indexMark(view, b.dataset.mk)
       else acceptAllMarks(view)
       view.focus()
     })
@@ -557,6 +629,7 @@ var Writer = (function () {
     flash(L('exporting'))
     try {
       var settings = Object.assign({ language: window.curLang === 'en' ? 'en' : 'tr' }, window.exportSettings || {})
+      if (window.Figures && Figures.pictureIds) settings.pictures = Figures.pictureIds()
       var r = await api().exportDocx(current.path, view.state.doc.toString(), settings)
       if (r && r.error === 'untitled') alert(L('saveFirst'))
     } finally { exporting = false; flash('') }
@@ -611,6 +684,7 @@ var Writer = (function () {
       .replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '')        // metadata block
       .replace(/[ \t]\^[a-z0-9]{4,12}[ \t]*$/gm, '')         // passage IDs
     text = text.replace(MARK_RE, '\uE000$1\uE001')                // highlighted changes
+      .replace(IDX_RE, '$1')                                          // index marks: just the words
     if (window.Figures) text = Figures.previewMarkdown(text)
     var html = md.render(text).replace(/\uE000/g, '<mark>').replace(/\uE001/g, '</mark>')
     if (window.Figures) html = Figures.markCaptions(html)

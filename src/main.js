@@ -169,7 +169,9 @@ function exportOptions(settings) {
     if (v === 'default') return null
     try { return Styles.resolve(currentDir, v) } catch (e) { notes.push(e.message); return null }
   }
-  return { lang: s.language === 'en' ? 'en' : 'tr', csl: pick(s.citationStyle), reference: pick(s.wordTemplate), notes }
+  const pictures = Array.isArray(s.pictures) ? s.pictures.filter(x => typeof x === 'string').slice(0, 5000) : []
+  const lists = s.lists && typeof s.lists === 'object' ? s.lists : null
+  return { lang: s.language === 'en' ? 'en' : 'tr', csl: pick(s.citationStyle), reference: pick(s.wordTemplate), pictures, lists, notes }
 }
 
 const COMPILE_FORMATS = { docx: ['Word', 'docx'], epub: ['EPUB', 'epub'], md: ['Markdown', 'md'] }
@@ -191,6 +193,7 @@ ipcMain.handle('compile-book', async (event, job) => {
     const o = exportOptions(job.settings)
     const r = await Compiler.compileBook({
       projectDir: currentDir, items, title, format, lang: o.lang, csl: o.csl, reference: o.reference, outFile: res.filePath,
+      pictures: o.pictures, lists: o.lists, index: Array.isArray(job.index) ? job.index.slice(0, 20000) : [],
       readText: rel => { const f = ProjectStore.readFragment(currentDir, rel); return f.exists ? f.text : null }
     })
     const warnings = o.notes.concat(r.warnings)
@@ -283,7 +286,8 @@ ipcMain.handle('export-docx', async (event, rel, text, settings) => {
     }
     const r = await Exporter.exportDocx({
       projectDir: currentDir, fragmentPath: rel, text: String(text || ''), lang: s.language === 'en' ? 'en' : 'tr',
-      csl: pick(s.citationStyle), reference: pick(s.wordTemplate), outFile: res.filePath
+      csl: pick(s.citationStyle), reference: pick(s.wordTemplate), outFile: res.filePath,
+      pictures: Array.isArray(s.pictures) ? s.pictures.filter(x => typeof x === 'string').slice(0, 5000) : []
     })
     r.warnings = notes.concat(r.warnings)
     const choice = dialog.showMessageBoxSync(mainWindow, {

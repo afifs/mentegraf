@@ -178,6 +178,13 @@ node.multi-sel{border-width:3;border-color:#c5a05e;border-opacity:1;border-style
 .cfg-field select{flex:1;min-width:0;padding:5px 6px;border-radius:4px;border:1px solid var(--border);background:var(--input-bg);color:var(--text);font:12px 'DM Sans',sans-serif;outline:none}
 .cfg-field select:focus{border-color:var(--accent)}
 .cfg-field select:disabled{opacity:.5}
+.cfg-field.cfg-lists{display:block;margin-top:12px}
+.cfg-lists>label{display:block;width:auto;margin-bottom:6px}
+.cfg-checks{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px}
+.cfg-checks label{display:flex;align-items:center;gap:6px;width:auto;font-size:12px;cursor:pointer}
+.cfg-checks label:last-child{grid-column:1 / -1}
+.cfg-lists .cfg-note{margin-top:6px}
+.nidx{display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px}
 .cfg-note{font-size:11px;color:var(--dim);margin-top:2px}
 
 /* ═══ BOOK PLAN (binder) ═══ */
@@ -452,6 +459,7 @@ node.multi-sel{border-width:3;border-color:#c5a05e;border-opacity:1;border-style
 .oi-foot{display:flex;align-items:center;gap:6px;margin-top:12px;padding-top:10px;border-top:1px solid var(--border)}
 .oi-note{font-size:11px;color:var(--dim)}
 .argmenu .mm-count{padding:4px 8px 6px;font:12px 'DM Sans',sans-serif;color:var(--dim);border-bottom:1px solid var(--border);margin-bottom:3px}
+.argmenu .mm-sep{border-top:1px solid var(--border);margin:3px 0}
 .bmenu button:disabled{opacity:.45;cursor:default}
 #wPreview mark{background:rgba(255,214,0,.38);color:inherit;border-radius:2px}
 .wtb .tb-marks svg path:first-child{fill:none}

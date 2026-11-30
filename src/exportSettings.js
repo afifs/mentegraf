@@ -41,9 +41,20 @@ var ExportSettings = (function () {
     return p ? p.value : 'default'
   }
 
+  // Lists and indexes of a Word book (Exporter.LIST_TITLES); auto: the map adds index entries.
+  // Unset: every list and index on (each is left out of the book when it would be empty).
+  var LIST_BOXES = { fig: 'cfgListFig', res: 'cfgListRes', tbl: 'cfgListTbl', t: 'cfgListT', k: 'cfgListK', auto: 'cfgListAuto' }
+  function lists() {
+    var s = stored().lists, out = {}
+    Object.keys(LIST_BOXES).forEach(function (k) { out[k] = !(s && typeof s === 'object') || !!s[k] })
+    return out
+  }
+
   async function open() {
     var s = stored()
     $('cfgLang').value = s.language || (window.curLang === 'en' ? 'en' : 'tr')
+    var ls = lists()
+    Object.keys(LIST_BOXES).forEach(function (k) { var b = $(LIST_BOXES[k]); if (b) b.checked = ls[k] })
     var csl = $('cfgCsl'), docx = $('cfgDocx')
     csl.disabled = docx.disabled = true
     $('cfgExportNote').textContent = ''
@@ -83,6 +94,8 @@ var ExportSettings = (function () {
   async function save() {
     var s = Object.assign({}, stored())
     s.language = $('cfgLang').value
+    s.lists = {}
+    Object.keys(LIST_BOXES).forEach(function (k) { var b = $(LIST_BOXES[k]); s.lists[k] = b ? b.checked : true })
     if (!untitled && opts) {
       try {
         var c = $('cfgCsl').value, d = $('cfgDocx').value
@@ -102,5 +115,5 @@ var ExportSettings = (function () {
     docx.addEventListener('change', function () { onChange(docx, 'docx') })
   }
 
-  return { open: open, save: save, bind: bind }
+  return { open: open, save: save, bind: bind, lists: lists }
 })()

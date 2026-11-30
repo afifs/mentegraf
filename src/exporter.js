@@ -26,9 +26,31 @@ const PASSAGE_ID_FILTER = [
 ].join('\n')
 
 // Pandoc Lua filter: figure/table numbering, CSV tables, @fig:/@tbl: references.
-const CROSSREF_FILTER = `-- Mentegraf: number figures and tables, turn CSV figures into tables, resolve @fig: / @tbl: references.
-local FIG, TBL = 'Şekil', 'Tablo'
-local nums, nf, nt = {}, 0, 0
+const CROSSREF_FILTER = `-- Mentegraf: number figures, pictures and tables, turn CSV figures into tables, resolve
+-- @fig: / @res: / @tbl: references, and turn index marks ([..]{.dizin}, [..]{.kisi}) into index entries.
+-- In Word the number is a caption field (SEQ) inside a bookmark, a reference is a field (REF) to that
+-- bookmark and an index mark is an index entry field (XE): Word builds the lists of figures, the
+-- cross-references and the indexes itself, with page numbers. In other formats numbers and references
+-- are plain text and index marks leave only their words.
+local WORD = { fig = 'Şekil', res = 'Resim', tbl = 'Tablo' }
+local PICS = {}                          -- ids of figures whose node is a picture (Resim)
+local nums, count, bm = {}, { fig = 0, res = 0, tbl = 0 }, 0
+local entries = { t = 0, k = 0 }
+local DOCX = FORMAT:match('docx') ~= nil
+local BS = string.char(92)
+
+local function xml(s) return (tostring(s):gsub('&', '&amp;'):gsub('<', '&lt;'):gsub('>', '&gt;')) end
+local function run(t) return '<w:r><w:t xml:space="preserve">' .. xml(t) .. '</w:t></w:r>' end
+-- A Word field with its current result. dirty: Word recomputes it when the file is opened.
+local function field(instr, result, dirty)
+  return '<w:r><w:fldChar w:fldCharType="begin"' .. (dirty and ' w:dirty="true"' or '') .. '/></w:r>' ..
+    '<w:r><w:instrText xml:space="preserve"> ' .. xml(instr) .. ' </w:instrText></w:r>' ..
+    '<w:r><w:fldChar w:fldCharType="separate"/></w:r>' .. run(result) .. '<w:r><w:fldChar w:fldCharType="end"/></w:r>'
+end
+local function xe(entry, kind)
+  return '<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> XE "' .. xml(entry) ..
+    '" ' .. BS .. 'f "' .. kind .. '" </w:instrText></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>'
+end
 
 local function read_file(src)
   local function try(p) local f = io.open(p, 'rb'); if f then local c = f:read('a'); f:close(); return c end end
@@ -40,12 +62,26 @@ local function read_file(src)
   end
 end
 
--- "Şekil 3." in front of a caption (blocks or inlines)
-local function label_inlines(word, n) return { pandoc.Str(word), pandoc.Space(), pandoc.Str(n .. '.'), pandoc.Space() } end
-local function prefix_blocks(blocks, word, n)
-  if #blocks == 0 then return end
+-- "Şekil 3. " in front of a caption. In Word: a bookmark around "Şekil {SEQ Şekil}", for references.
+local function label_inlines(kind, id)
+  count[kind] = count[kind] + 1
+  local n, word = count[kind], WORD[kind]
+  if not DOCX then
+    if id ~= '' then nums[id] = { word, n } end
+    return { pandoc.Str(word), pandoc.Space(), pandoc.Str(n .. '.'), pandoc.Space() }
+  end
+  bm = bm + 1
+  local name, bid = '_RefMg' .. bm, tostring(70000 + bm)
+  if id ~= '' then nums[id] = { word, n, name } end
+  return {
+    pandoc.RawInline('openxml', '<w:bookmarkStart w:id="' .. bid .. '" w:name="' .. name .. '"/>' .. run(word .. ' ') ..
+      field('SEQ ' .. word .. ' ' .. BS .. '* ARABIC', tostring(n)) .. '<w:bookmarkEnd w:id="' .. bid .. '"/>'),
+    pandoc.Str('.'), pandoc.Space() }
+end
+local function prefix_blocks(blocks, inlines)
+  if #blocks == 0 then table.insert(blocks, pandoc.Plain({})) end
   local b = blocks[1]
-  if b.content then for i, x in ipairs(label_inlines(word, n)) do table.insert(b.content, i, x) end end
+  if b.content then for i, x in ipairs(inlines) do table.insert(b.content, i, x) end end
 end
 
 local function csv_table(img, id, caption_blocks)
@@ -54,15 +90,15 @@ local function csv_table(img, id, caption_blocks)
   local doc = pandoc.read(data, 'csv')
   local t = doc.blocks[1]
   if not t or t.t ~= 'Table' then return nil end
-  nt = nt + 1
-  if id ~= '' then nums[id] = { TBL, nt } end
   t.caption.long = caption_blocks
-  prefix_blocks(t.caption.long, TBL, nt)
+  prefix_blocks(t.caption.long, label_inlines('tbl', id))
   t.attr = pandoc.Attr(id)
   return t
 end
 
 local function is_csv(img) return img.src:lower():match('%.csv$') ~= nil end
+local function kind_of(id) if id:match('^res:') or PICS[id] then return 'res' end return 'fig' end
+local function is_ref(id) return id:match('^fig:') or id:match('^tbl:') or id:match('^res:') end
 
 local function single_image(blocks)
   if #blocks ~= 1 then return nil end
@@ -81,9 +117,7 @@ local numbering = {
       if t then return t end
       return el
     end
-    nf = nf + 1
-    if id ~= '' then nums[id] = { FIG, nf } end
-    prefix_blocks(el.caption.long, FIG, nf)
+    prefix_blocks(el.caption.long, label_inlines(kind_of(id), id))
     return el
   end,
   -- Pandoc 2: a standalone image is a paragraph holding one image titled "fig:"
@@ -91,16 +125,12 @@ local numbering = {
     if #el.content ~= 1 or el.content[1].t ~= 'Image' or el.content[1].title ~= 'fig:' then return nil end
     local img = el.content[1]
     if is_csv(img) then return csv_table(img, img.identifier, { pandoc.Plain(img.caption) }) end
-    nf = nf + 1
-    if img.identifier ~= '' then nums[img.identifier] = { FIG, nf } end
-    for i, x in ipairs(label_inlines(FIG, nf)) do table.insert(img.caption, i, x) end
+    for i, x in ipairs(label_inlines(kind_of(img.identifier), img.identifier)) do table.insert(img.caption, i, x) end
     return el
   end,
   Table = function(el)
     if #el.caption.long == 0 then return nil end
-    nt = nt + 1
-    if el.identifier and el.identifier ~= '' then nums[el.identifier] = { TBL, nt } end
-    prefix_blocks(el.caption.long, TBL, nt)
+    prefix_blocks(el.caption.long, label_inlines('tbl', el.identifier or ''))
     return el
   end
 }
@@ -108,13 +138,15 @@ local numbering = {
 local references = {
   Cite = function(el)
     for _, c in ipairs(el.citations) do
-      if not (c.id:match('^fig:') or c.id:match('^tbl:')) then return nil end   -- a real citation: leave it to citeproc
+      if not is_ref(c.id) then return nil end   -- a real citation: leave it to citeproc
     end
     local out = {}
     for i, c in ipairs(el.citations) do
       if i > 1 then table.insert(out, pandoc.Str(',')); table.insert(out, pandoc.Space()) end
       local n = nums[c.id]
-      if n then
+      if n and n[3] then
+        table.insert(out, pandoc.RawInline('openxml', field('REF ' .. n[3] .. ' ' .. BS .. 'h', n[1] .. ' ' .. n[2])))
+      elseif n then
         table.insert(out, pandoc.Str(n[1])); table.insert(out, pandoc.Space()); table.insert(out, pandoc.Str(tostring(n[2])))
       else
         io.stderr:write('Mentegraf: reference to a missing figure or table: ' .. c.id .. '\\n')
@@ -122,15 +154,62 @@ local references = {
       end
     end
     return out
+  end,
+  -- Index marks: [words]{.dizin} (terms) and [words]{.kisi} (people, institutions…);
+  -- ad="…" gives the entry when it differs from the words, alt="…" a subentry.
+  Span = function(el)
+    local kind = el.classes:includes('kisi') and 'k' or (el.classes:includes('dizin') and 't' or nil)
+    if not kind then return nil end
+    if not DOCX then return el.content end
+    local entry = el.attributes['ad'] or pandoc.utils.stringify(el.content)
+    entry = entry:gsub('%s+', ' '):gsub('^ ', ''):gsub(' $', '')
+    if entry == '' then return el.content end
+    entry = entry:gsub('"', '”'):gsub(':', BS .. ':')
+    local sub = el.attributes['alt']
+    if sub and sub ~= '' then entry = entry .. ':' .. sub:gsub('"', '”') end
+    entries[kind] = entries[kind] + 1
+    local out = el.content
+    out:insert(pandoc.RawInline('openxml', xe(entry, kind)))
+    return out
   end
 }
 
 function Pandoc(doc)
   local m = doc.meta
-  if m['mentegraf-figure'] then FIG = pandoc.utils.stringify(m['mentegraf-figure']) end
-  if m['mentegraf-table'] then TBL = pandoc.utils.stringify(m['mentegraf-table']) end
+  local function str(k) return m[k] and pandoc.utils.stringify(m[k]) or nil end
+  WORD.fig = str('mentegraf-figure') or WORD.fig
+  WORD.res = str('mentegraf-picture') or WORD.res
+  WORD.tbl = str('mentegraf-table') or WORD.tbl
+  for _, v in ipairs(m['mentegraf-pictures'] or {}) do PICS[pandoc.utils.stringify(v)] = true end
   doc = doc:walk(numbering)
-  return doc:walk(references)
+  doc = doc:walk(references)
+  local lists = m['mentegraf-lists']
+  if not DOCX or not lists then return doc end
+  -- Lists of figures, pictures and tables after the contents; indexes at the end, after the references.
+  local note = str('mentegraf-update-note') or 'F9'
+  local function title(k) return lists[k] and pandoc.utils.stringify(lists[k]) or nil end
+  local function list_field(instr) return pandoc.RawBlock('openxml', '<w:p>' .. field(instr, note, true) .. '</w:p>') end
+  local front, back = {}, {}
+  for _, k in ipairs({ 'fig', 'res', 'tbl' }) do
+    if title(k) and count[k] > 0 then
+      table.insert(front, pandoc.Header(1, title(k), pandoc.Attr('', { 'unnumbered' })))
+      table.insert(front, list_field('TOC ' .. BS .. 'h ' .. BS .. 'z ' .. BS .. 'c "' .. WORD[k] .. '"'))
+    end
+  end
+  local lcid = str('mentegraf-index-lang') or '1055'
+  for _, k in ipairs({ 't', 'k' }) do
+    if title(k) and entries[k] > 0 then
+      table.insert(back, pandoc.Header(1, title(k), pandoc.Attr('', { 'unnumbered' })))
+      table.insert(back, list_field('INDEX ' .. BS .. 'c "2" ' .. BS .. 'z "' .. lcid .. '" ' .. BS .. 'h "A" ' .. BS .. 'f "' .. k .. '"'))
+    end
+  end
+  local blocks = {}
+  for _, b in ipairs(front) do table.insert(blocks, b) end
+  for _, b in ipairs(doc.blocks) do table.insert(blocks, b) end
+  if #back > 0 and str('mentegraf-refs') then table.insert(blocks, pandoc.Div({}, pandoc.Attr('refs'))) end
+  for _, b in ipairs(back) do table.insert(blocks, b) end
+  doc.blocks = blocks
+  return doc
 end
 `
 
@@ -182,8 +261,8 @@ function citeKeys(text) {
   const inText = /(^|[\s(])@([A-Za-z0-9_][\w:.#$%&\-+?<>~/]*)/g
   let m
   while ((m = inText.exec(body))) keys.add(clean(m[2]))
-  // @fig: and @tbl: are references to figures and tables, not bibliography entries.
-  return Array.from(keys).filter(k => k && !/^(fig|tbl):/.test(k))
+  // @fig:, @res: and @tbl: are references to figures, pictures and tables, not bibliography entries.
+  return Array.from(keys).filter(k => k && !/^(fig|res|tbl):/.test(k))
 }
 
 // Ask Better BibTeX for the cited items. Writes refs.json (CSL JSON) or refs.bib into dir.
@@ -284,12 +363,21 @@ function runPandoc(pandoc, args, input, cwd) {
   })
 }
 
+// Headings of the lists a Word book can carry: [Turkish, English].
+const LIST_TITLES = {
+  fig: ['Şekiller', 'Figures'], res: ['Resimler', 'Pictures'], tbl: ['Tablolar', 'Tables'],
+  t: ['Terim Dizini', 'Index of Terms'], k: ['Ad Dizini', 'Index of Names']
+}
+
 // Export one text to DOCX. Returns { out, warnings }.
 // Run Pandoc on Markdown text and write a DOCX or EPUB file. Returns { out, warnings }.
 //   csl / reference: absolute path = use it, null = none, undefined = what the project folder has
 //   title, toc: book metadata (title page / table of contents)
 //   resourceDirs: where images and other files are looked up
-async function render({ projectDir, text, lang, outFile, csl, reference, format, title, toc, resourceDirs }) {
+//   pictures: ids of figures that are pictures (Resim), numbered on their own
+//   lists: which lists go into a Word book: { fig, res, tbl } after the contents (lists of figures,
+//          pictures, tables), { t, k } at the end (index of terms, index of names); true = include
+async function render({ projectDir, text, lang, outFile, csl, reference, format, title, toc, resourceDirs, pictures, lists }) {
   const info = pandocInfo()
   if (!info.path) throw err('pandoc', 'Pandoc was not found.')
   if (!info.ok) throw err('pandoc-old', 'Pandoc ' + info.version + ' is too old; Mentegraf needs 2.17 or newer.')
@@ -310,7 +398,15 @@ async function render({ projectDir, text, lang, outFile, csl, reference, format,
     const tr = lang !== 'en'
     // Language and headings go in a UTF-8 metadata file: non-ASCII command-line
     // arguments can be garbled by the system locale.
-    const meta = { lang: tr ? 'tr-TR' : 'en-GB', 'mentegraf-figure': tr ? 'Şekil' : 'Figure', 'mentegraf-table': tr ? 'Tablo' : 'Table' }
+    const meta = { lang: tr ? 'tr-TR' : 'en-GB', 'mentegraf-figure': tr ? 'Şekil' : 'Figure', 'mentegraf-picture': tr ? 'Resim' : 'Picture', 'mentegraf-table': tr ? 'Tablo' : 'Table' }
+    if (Array.isArray(pictures) && pictures.length) meta['mentegraf-pictures'] = pictures.map(String)
+    const want = lists && typeof lists === 'object' ? Object.keys(LIST_TITLES).filter(k => lists[k]) : []
+    if (want.length && to === 'docx') {
+      meta['mentegraf-lists'] = {}
+      want.forEach(k => { meta['mentegraf-lists'][k] = LIST_TITLES[k][tr ? 0 : 1] })
+      meta['mentegraf-index-lang'] = tr ? '1055' : '2057'
+      meta['mentegraf-update-note'] = tr ? 'Word bu listeyi dosya açılınca doldurur; dolmadıysa tıklayıp F9’a basın.' : 'Word fills this list when the file is opened; if it is empty, click it and press F9.'
+    }
     if (title) meta.title = String(title)
     // The cross-reference filter must run before citeproc, which would otherwise treat @fig: as citations.
     const args = ['-f', 'markdown', '-t', to, '-o', outFile, '--lua-filter', filter, '--lua-filter', crossref]
@@ -321,6 +417,7 @@ async function render({ projectDir, text, lang, outFile, csl, reference, format,
         const bib = await exportBibliography(keys, tmp)
         args.push('--citeproc', '--bibliography', bib)
         meta['reference-section-title'] = tr ? 'Kaynakça' : 'References'
+        meta['mentegraf-refs'] = 'yes'
       } catch (e) {
         warnings.push((e.code === 'zotero' ? 'Zotero: ' : 'Bibliography: ') + e.message)
       }
@@ -343,9 +440,9 @@ async function render({ projectDir, text, lang, outFile, csl, reference, format,
 }
 
 // One text to DOCX (the DOCX button in the text pane).
-async function exportDocx({ projectDir, fragmentPath, text, lang, outFile, csl, reference }) {
+async function exportDocx({ projectDir, fragmentPath, text, lang, outFile, csl, reference, pictures }) {
   const fragDir = path.dirname(path.join(projectDir, fragmentPath))
-  return render({ projectDir, text, lang, outFile, csl, reference, format: 'docx', resourceDirs: [fragDir, projectDir] })
+  return render({ projectDir, text, lang, outFile, csl, reference, format: 'docx', resourceDirs: [fragDir, projectDir], pictures })
 }
 
-module.exports = { BBT, PASSAGE_ID_FILTER, CROSSREF_FILTER, citePicker, citeKeys, exportBibliography, findPandoc, pandocInfo, projectStyles, render, exportDocx }
+module.exports = { BBT, PASSAGE_ID_FILTER, CROSSREF_FILTER, LIST_TITLES, citePicker, citeKeys, exportBibliography, findPandoc, pandocInfo, projectStyles, render, exportDocx }

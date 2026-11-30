@@ -4,7 +4,7 @@ mentegraf-node: ch06
 
 # Şekiller ve tablolar
 
-Bir görsel ya da tablo metne hangi yoldan girerse girsin, Mentegraf onu haritada bir **Şekil** ya da **Tablo** düğümüne dönüştürür. Böylece bir şeklin hangi bölümlerde kullanıldığı, hangi kavramlarla ilgili olduğu da haritanın parçası olur.
+Bir görsel ya da tablo metne hangi yoldan girerse girsin, Mentegraf onu haritada bir **Şekil**, **Resim** ya da **Tablo** düğümüne dönüştürür. Böylece bir şeklin hangi bölümlerde kullanıldığı, hangi kavramlarla ilgili olduğu da haritanın parçası olur.
 
 ## Eklemenin üç yolu
 
@@ -20,8 +20,18 @@ Her yolda dosya projenin `assets/` klasörüne kopyalanır, düğüm metnin dü�
 
 Haritada kendiniz bir düğüm oluşturup türünü Şekil ya da Tablo yaparsanız, düğüm panelinde dosya seçme düğmesi belirir; dosyası olan düğümlerde **Değiştir** ile görsel yenilenir.
 
+## Şekil ve resim
+
+Çizimler, çizelgeler ve diyagramlar **Şekil**; fotoğraflar ve baskı levhaları **Resim** olur. İkisi ayrı numaralanır: "Şekil 1, Şekil 2…" ve "Resim 1, Resim 2…". Seçicideki **+ Resim (fotoğraf)…** düğmesi görseli doğrudan resim olarak ekler; yapıştırılan ya da sürüklenen görseller şekil olarak gelir. Bir şekli sonradan resim yapmak için düğüm panelinde türünü **Resim** yapmanız yeter: metne dokunmanız gerekmez, numarası ve atıfları dışa aktarımda kendiliğinden resim olarak çıkar.
+
+Resim olarak eklenen görselin kimliği `res:` ile başlar ve ona `@res:…` ile atıf yapılır. Türü sonradan değiştirilen şekil `fig:` kimliğini korur; `@fig:…` atıfları yine doğru numarayı alır.
+
 ## Numaralama ve atıf
 
-Şekil ve tablolara numara vermezsiniz; Mentegraf dışa aktarırken bunları kitap boyunca sırayla numaralar ("Şekil 1", "Şekil 2"…). Metinde bir şekle atıf yapmak için `@fig:libet` (tablolar için `@tbl:…`) yazarsınız; dışa aktarımda bu "Şekil 4" gibi doğru numaraya dönüşür. Önizleme de numaraları ve görselleri gösterir.
+Şekil, resim ve tablolara numara vermezsiniz; Mentegraf dışa aktarırken bunları kitap boyunca sırayla numaralar ("Şekil 1", "Şekil 2"…). Metinde bir şekle atıf yapmak için `@fig:libet` (resimler için `@res:…`, tablolar için `@tbl:…`) yazarsınız; dışa aktarımda bu "Şekil 4" gibi doğru numaraya dönüşür. Önizleme de numaraları ve görselleri gösterir.
 
 CSV dosyaları dışa aktarımda gerçek Word ya da EPUB tablosuna dönüşür; başlığı "Tablo N." olarak yazılır. Bulunamayan bir atıf "??" olarak görünür ve uyarı verilir.
+
+## Word'de resim yazıları
+
+Word belgesinde numaralar düz yazı değil, Word'ün kendi **resim yazısı** alanlarıdır (Başvurular → Resim Yazısı Ekle ile konanlarla aynı): "Şekil", "Resim" ve "Tablo" ayrı etiketlerdir. Atıflar da Word **çapraz başvurusudur**. Bu yüzden belgeyi Word'de düzenlerken bir şekil ekler ya da silerseniz, alanları güncellemek (Ctrl+A, F9) bütün numaraları ve atıfları düzeltir. Word'ün **Şekiller Tablosu Ekle** komutu da bu etiketlerle çalışır; Mentegraf'ın derlerken eklediği listeler bunu kullanır (*Derleme* bölümü).

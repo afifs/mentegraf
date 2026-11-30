@@ -443,5 +443,44 @@ var Gloss = (function () {
     } finally { busy = false }
   }
 
-  return { open: open, close: close, preset: preset, run: run, _collect: collect, _markdown: markdown, _csv: csv, _searchTerms: searchTerms }
+  // ───────── the book's indexes (Word) ─────────
+  // Nodes of the term types go into the index of terms, people, institutions and events into the
+  // index of names, unless the node panel says otherwise (noIndex). Chapters of the plan are left out.
+  // Returns [{ entry, kind: 't' | 'k', names }] for the compiler (indexer.js).
+  function indexKind(type) { return PRESETS.terms.indexOf(type) >= 0 ? 't' : PRESETS.people.indexOf(type) >= 0 ? 'k' : null }
+
+  function indexEntries() {
+    if (!window.cy) return []
+    var plan = planChapters()
+    var nodes = cy.nodes().filter(function (n) { return indexKind(n.data('type')) && !n.data('noIndex') && !plan[n.id()] && String(n.data('label') || '').trim() })
+    var names = searchTerms(nodes)
+    return nodes.map(function (n) {
+      var label = String(n.data('label')).replace(/\s+/g, ' ').trim()
+      var main = label.replace(/\s*\([^)]*\)\s*$/, '').trim() || label
+      var kind = indexKind(n.data('type'))
+      return { entry: n.data('type') === 'person' ? surnameFirst(main) : main, kind: kind, names: names[n.id()] || [main] }
+    })
+  }
+
+  function updatePanel(n) {
+    var fld = $('nIndexFld'), box = $('nIndex')
+    if (!fld || !box) return
+    var kind = n && n.isNode && n.isNode() ? indexKind(n.data('type')) : null
+    fld.style.display = kind ? '' : 'none'
+    if (!kind) return
+    box.checked = !n.data('noIndex')
+    $('nIndexKind').textContent = L(kind === 'k' ? 'idxNodeNames' : 'idxNodeTerms')
+    if (!box._bound) {
+      box._bound = true
+      // the type changed in the panel: show or hide the box at once
+      if (window.cy) cy.on('data', 'node', function (e) { if (window.selEle && selEle.id && selEle.id() === e.target.id()) updatePanel(e.target) })
+      box.addEventListener('change', function () {
+        if (!window.selEle || !selEle.isNode || !selEle.isNode()) return
+        if (box.checked) selEle.removeData('noIndex'); else selEle.data('noIndex', true)
+        if (typeof snapshot === 'function') snapshot()
+      })
+    }
+  }
+
+  return { open: open, close: close, preset: preset, run: run, indexEntries: indexEntries, updatePanel: updatePanel, _collect: collect, _markdown: markdown, _csv: csv, _searchTerms: searchTerms }
 })()

@@ -7,6 +7,7 @@
 const fs = require('fs')
 const path = require('path')
 const Exporter = require('./exporter')
+const Indexer = require('./indexer')
 
 function stripFrontMatter(text) { return String(text || '').replace(/^﻿?---\r?\n[\s\S]*?\r?\n---[ \t]*\r?\n/, '') }
 
@@ -67,8 +68,10 @@ function assemble(items, readText) {
 const PASSAGE_ID_LINE_END = /[ \t]\^[a-z0-9]{4,12}[ \t]*$/gm
 
 // Compile the book. format: 'docx' | 'epub' | 'md'. Returns { out, warnings }.
-async function compileBook({ projectDir, items, title, format, lang, csl, reference, outFile, readText }) {
-  const { markdown, warnings, chapters } = assemble(items, readText)
+//   pictures: ids of figures that are pictures (Resim); lists: which lists and indexes a Word book gets
+//   index: entries from the map (see indexer.js), marked in a Word book where their names occur
+async function compileBook({ projectDir, items, title, format, lang, csl, reference, outFile, readText, pictures, lists, index }) {
+  let { markdown, warnings, chapters } = assemble(items, readText)
   if (!chapters) { const e = new Error('The book plan has no chapters to compile.'); e.code = 'empty'; throw e }
   if (format === 'md') {
     const tr = lang !== 'en'
@@ -77,7 +80,8 @@ async function compileBook({ projectDir, items, title, format, lang, csl, refere
     return { out: outFile, warnings }
   }
   const dirs = [path.join(projectDir, 'manuscript'), path.join(projectDir, 'notes'), projectDir]
-  const r = await Exporter.render({ projectDir, text: markdown, lang, outFile, csl, reference, format, title, toc: true, resourceDirs: dirs })
+  if (format === 'docx' && Array.isArray(index) && index.length) markdown = Indexer.mark(markdown, index).markdown
+  const r = await Exporter.render({ projectDir, text: markdown, lang, outFile, csl, reference, format, title, toc: true, resourceDirs: dirs, pictures, lists })
   return { out: r.out, warnings: warnings.concat(r.warnings) }
 }
 

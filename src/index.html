@@ -128,6 +128,7 @@
           <div class="fld"><label data-l="descLabel">Açıklama</label><textarea id="nDesc" aria-label="description"></textarea></div>
           <div class="fld"><label data-l="notesLabel">Notlar</label><textarea id="nNotes" aria-label="notes" style="min-height:110px"></textarea></div>
           <div class="fld"><label data-l="tagsLabel">Etiketler</label><input id="nTags" aria-label="tags"></div>
+          <div class="fld" id="nIndexFld" style="display:none"><label class="nidx"><input type="checkbox" id="nIndex"><span id="nIndexKind" data-l="idxNodeTerms">Terim dizininde göster</span></label></div>
           <div class="fld" id="nArgFld" style="display:none"><label data-l="argStatusLabel">Durum</label><select id="nArgStatus" aria-label="status"></select><div id="nArgPassage" class="nargpass"></div></div>
           <div class="fld" id="nCats"><label data-l="catsTitle">Kategoriler</label><div id="nCatChips" class="cchips"></div><div class="cpick"><input id="nCatInput" aria-label="categories" data-lp="catsPh" autocomplete="off"><div id="nCatSug" class="csugs" style="display:none"></div></div></div>
           <div class="fld" id="nAssetFld" style="display:none"><label data-l="assetLabel">Dosya</label><div id="nAsset" class="nasset"></div></div>
@@ -316,6 +317,17 @@
     <div class="cfg-field"><label for="cfgCsl" data-l="cfgCitation">Kaynak gösterme biçimi</label><select id="cfgCsl"></select></div>
     <div class="cfg-field"><label for="cfgDocx" data-l="cfgTemplate">Word şablonu</label><select id="cfgDocx"></select></div>
     <div class="cfg-field"><label for="cfgLang" data-l="cfgLanguage">Belge dili</label><select id="cfgLang"><option value="tr">Türkçe</option><option value="en">English</option></select></div>
+    <div class="cfg-field cfg-lists"><label data-l="cfgListsTitle">Word kitabında listeler ve dizinler</label>
+      <div class="cfg-checks">
+        <label><input type="checkbox" id="cfgListFig"><span data-l="cfgListFig">Şekiller listesi</span></label>
+        <label><input type="checkbox" id="cfgListRes"><span data-l="cfgListRes">Resimler listesi</span></label>
+        <label><input type="checkbox" id="cfgListTbl"><span data-l="cfgListTbl">Tablolar listesi</span></label>
+        <label><input type="checkbox" id="cfgListT"><span data-l="cfgListT">Terim dizini</span></label>
+        <label><input type="checkbox" id="cfgListK"><span data-l="cfgListK">Ad dizini (kişiler, kurumlar, olaylar)</span></label>
+        <label><input type="checkbox" id="cfgListAuto"><span data-l="cfgListAuto">Dizinlere haritadaki düğümleri kendiliğinden ekle</span></label>
+      </div>
+      <div class="cfg-note" data-l="cfgListsNote">Listeler içindekilerin ardından, dizinler kitabın sonunda yer alır. Sayfa numaralarını Word verir.</div>
+    </div>
     <div class="cfg-note" id="cfgExportNote"></div>
     <div class="br" style="margin-top:20px"><button class="bt bp" onclick="saveSettings()" data-l="saveLabel">Kaydet</button><button class="bt bg" onclick="closeSettings()" data-l="cancel">İptal</button></div>
   </div>

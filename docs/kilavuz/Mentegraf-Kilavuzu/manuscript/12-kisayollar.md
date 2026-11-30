@@ -34,6 +34,11 @@ mentegraf-node: ch12
 | Ctrl+Shift+K | iddia |
 | Ctrl+Shift+U | soru |
 | Ctrl+Shift+T | görev |
+| Ctrl+Shift+Y | seçimi sarı işaretle |
+| Ctrl+Shift+A | sarı işareti kabul et |
+| Ctrl+Shift+M | sonraki sarı işaret |
+| Ctrl+Shift+D | terim dizinine ekle (işaretin içindeyken: kaldır) |
+| Ctrl+Shift+N | ad dizinine ekle (işaretin içindeyken: kaldır) |
 | Ctrl+E | önizleme |
 
 ## Kitap planı
