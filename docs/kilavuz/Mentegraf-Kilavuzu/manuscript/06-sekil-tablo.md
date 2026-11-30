@@ -35,3 +35,8 @@ CSV dosyaları dışa aktarımda gerçek Word ya da EPUB tablosuna dönüşür; 
 ## Word'de resim yazıları
 
 Word belgesinde numaralar düz yazı değil, Word'ün kendi **resim yazısı** alanlarıdır (Başvurular → Resim Yazısı Ekle ile konanlarla aynı): "Şekil", "Resim" ve "Tablo" ayrı etiketlerdir. Atıflar da Word **çapraz başvurusudur**. Bu yüzden belgeyi Word'de düzenlerken bir şekil ekler ya da silerseniz, alanları güncellemek (Ctrl+A, F9) bütün numaraları ve atıfları düzeltir. Word'ün **Şekiller Tablosu Ekle** komutu da bu etiketlerle çalışır; Mentegraf'ın derlerken eklediği listeler bunu kullanır (*Derleme* bölümü).
+
+Word şablonunuzda (Ayarlar → Dışa aktarma → Word şablonu) iki stil bu öğelerin görünüşünü belirler:
+
+- **Caption** (Türkçe Word'de "Resim Yazısı"): şekil, resim ve tablo yazıları. Word'ün standart stilidir; şablonda nasıl biçimlendirdiyseniz öyle çıkar. Tablo yazısı tablonun üstünde, şekil ve resim yazısı görselin altında durur.
+- **Captioned Figure**: görselin durduğu paragraf (ortalama, boşluk). Word'de bunun standart bir adı olmadığı için Pandoc'un adı kullanılır; şablonunuza bu adla bir paragraf stili ekleyin.

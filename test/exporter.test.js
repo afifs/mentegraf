@@ -224,6 +224,11 @@ const TEXT = [
     assert.ok(doc.indexOf('Şekiller') < doc.indexOf('Giriş') && doc.indexOf('Terim Dizini') > doc.indexOf('Eski foto'), 'places of the lists')
     assert.ok(/<w:fldChar w:fldCharType="begin" w:dirty="true"\/><\/w:r><w:r><w:instrText xml:space="preserve"> INDEX/.test(xml), 'Word refreshes the index on opening')
     assert.deepStrictEqual(Exporter.citeKeys(text), [], 'figure and picture references are not sent to Zotero')
+    // styles: captions in Word's standard Caption style, images in Pandoc's Captioned Figure
+    const styles = (xml.match(/<w:pStyle w:val="[^"]*"/g) || []).map(s => s.slice(17, -1))
+    assert.strictEqual(styles.filter(s => s === 'Caption').length, 3, styles.join(' '))
+    assert.strictEqual(styles.filter(s => s === 'CaptionedFigure').length, 3, styles.join(' '))
+    assert.ok(!styles.includes('ImageCaption') && !styles.includes('TableCaption'), styles.join(' '))
   })
 
   await test('EPUB: plain numbers and references, index marks leave only their words', async () => {

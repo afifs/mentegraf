@@ -1,3 +1,7 @@
+# Mentegraf v2.7.1 — Release Notes
+
+- Word: captions of figures, pictures and tables use Word's standard **Caption** style ("Resim Yazısı" in Turkish Word) instead of Pandoc's Image Caption / Table Caption, so a Word template's own caption style applies without retouching. The image paragraph keeps Pandoc's **Captioned Figure** style; give that style the look you want in the template. Table captions stand above the table.
+
 # Mentegraf v2.7.0 — Release Notes
 
 ## Word does the lists: captions, cross-references, indexes

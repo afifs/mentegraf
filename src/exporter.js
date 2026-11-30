@@ -84,6 +84,23 @@ local function prefix_blocks(blocks, inlines)
   if b.content then for i, x in ipairs(inlines) do table.insert(b.content, i, x) end end
 end
 
+-- Word: the caption becomes a paragraph of its own in Word's standard caption style (Caption,
+-- "Resim Yazısı" in Turkish Word), the image a paragraph in Pandoc's "Captioned Figure" style.
+-- A Word template styles both; Word's lists of figures and its Insert Caption use the same style.
+local function word_caption(inlines) return pandoc.Div({ pandoc.Para(inlines) }, pandoc.Attr('', {}, { ['custom-style'] = 'Caption' })) end
+local function word_image(img)
+  img.title = ''
+  return pandoc.Div({ pandoc.Para({ img }) }, pandoc.Attr('', {}, { ['custom-style'] = 'Captioned Figure' }))
+end
+local function caption_inlines(blocks)
+  local out = {}
+  for i, b in ipairs(blocks) do
+    if i > 1 then table.insert(out, pandoc.Space()) end
+    for _, x in ipairs(b.content or {}) do table.insert(out, x) end
+  end
+  return out
+end
+
 local function csv_table(img, id, caption_blocks)
   local data = read_file(img.src)
   if not data then io.stderr:write('Mentegraf: table file not found: ' .. img.src .. '\\n'); return nil end
@@ -93,6 +110,11 @@ local function csv_table(img, id, caption_blocks)
   t.caption.long = caption_blocks
   prefix_blocks(t.caption.long, label_inlines('tbl', id))
   t.attr = pandoc.Attr(id)
+  if DOCX then
+    local cap = word_caption(caption_inlines(t.caption.long))
+    t.caption.long = {}
+    return { cap, t }
+  end
   return t
 end
 
@@ -118,6 +140,7 @@ local numbering = {
       return el
     end
     prefix_blocks(el.caption.long, label_inlines(kind_of(id), id))
+    if DOCX and img then return { word_image(img), word_caption(caption_inlines(el.caption.long)) } end
     return el
   end,
   -- Pandoc 2: a standalone image is a paragraph holding one image titled "fig:"
@@ -126,11 +149,21 @@ local numbering = {
     local img = el.content[1]
     if is_csv(img) then return csv_table(img, img.identifier, { pandoc.Plain(img.caption) }) end
     for i, x in ipairs(label_inlines(kind_of(img.identifier), img.identifier)) do table.insert(img.caption, i, x) end
+    if DOCX then
+      local cap = {}
+      for _, x in ipairs(img.caption) do table.insert(cap, x) end
+      return { word_image(img), word_caption(cap) }
+    end
     return el
   end,
   Table = function(el)
     if #el.caption.long == 0 then return nil end
     prefix_blocks(el.caption.long, label_inlines('tbl', el.identifier or ''))
+    if DOCX then
+      local cap = word_caption(caption_inlines(el.caption.long))
+      el.caption.long = {}
+      return { cap, el }
+    end
     return el
   end
 }
