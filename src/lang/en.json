@@ -480,5 +480,7 @@
   "tplIsOwn": "(The project's own template)",
   "tplIsBuiltIn": "(Mentegraf's template)",
   "tplError": "The template could not be saved.",
-  "tplHelp": "A new text starts with its type's template. Placeholders: {{name}} the node's name, {{description}} its description, {{date}} today's date, {{cursor}} where the cursor goes (the Turkish forms work too). Templates live in the project, in .mentegraf/templates."
+  "tplHelp": "A new text starts with its type's template. Placeholders: {{name}} the node's name, {{description}} its description, {{date}} today's date, {{cursor}} where the cursor goes (the Turkish forms work too). Templates live in the project, in .mentegraf/templates.",
+  "ptplTitle": "What are you writing?",
+  "ptplNote": "A template brings a book plan, a few starting nodes, a category tree and text templates; you can change all of them later. Esc: an empty map."
 }

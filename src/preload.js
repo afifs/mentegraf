@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld('mentegraf', {
   fragmentNewPath: (label, type, nodeId, taken) => ipcRenderer.invoke('fragment-new-path', label, type, nodeId, taken),
   templatesRead: () => ipcRenderer.invoke('templates-read'),
   templatesWrite: (type, text) => ipcRenderer.invoke('templates-write', type, text),
+  templatesPending: (map) => ipcRenderer.invoke('templates-pending', map),
   fragmentRead: (p) => ipcRenderer.invoke('fragment-read', p),
   fragmentStats: (paths) => ipcRenderer.invoke('fragment-stats', paths),
   textSearch: (query, opts) => ipcRenderer.invoke('text-search', query, opts),

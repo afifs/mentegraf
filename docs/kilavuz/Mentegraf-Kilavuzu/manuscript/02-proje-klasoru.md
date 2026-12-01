@@ -6,7 +6,9 @@ mentegraf-node: ch02
 
 ## Yeni proje, açma, kaydetme
 
-**Dosya → Yeni proje** boş bir harita açar. İlk kez **Kaydet** (Ctrl+S) dediğinizde Mentegraf bir klasör adı sorar ve projeyi o klasöre yazar. Sonraki kayıtlar aynı klasöre gider; yalnızca değişen dosyalar yeniden yazılır.
+**Dosya → Yeni proje** önce ne yazdığınızı sorar: boş harita, araştırma kitabı, makale, blog dizisi, roman, polisiye roman ya da öykü. Boş harita dışındaki her şablon bir kitap planı (kısımlar ve bölümler), bölümlere bağlı birkaç başlangıç düğümü, bir kategori ağacı ve gerekirse kendi metin şablonlarını getirir. Araştırma kitabında kitabın sorusu ve ana tezi Giriş'e bağlı gelir. Romanda karakterler, mekân, tema ve olay örgüsünün dönüm noktaları bulunur. Polisiyede "Katil kim?" bir soru, ipuçları ve yanlış izler de iddia olarak gelir. Bunların hepsini sonradan değiştirebilirsiniz. Esc boş haritayla başlar.
+
+Yeni projeyi ilk kez **Kaydet** (Ctrl+S) ile kaydettiğinizde Mentegraf bir klasör adı sorar ve projeyi o klasöre yazar. Sonraki kayıtlar aynı klasöre gider; yalnızca değişen dosyalar yeniden yazılır.
 
 **Dosya → Aç** ile bir proje klasöründeki `project.mentegraf` dosyasını seçersiniz. Eski, tek dosyalı `.mentegraf` ve `.json` projeleri de açılır: Mentegraf bunları yeni klasör biçimine dönüştürüp bir kopya oluşturur, orijinal dosyaya dokunmaz.
 

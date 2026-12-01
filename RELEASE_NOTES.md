@@ -1,5 +1,17 @@
 # Mentegraf v2.8.0 — Release Notes
 
+## Project templates
+
+- **File → New Project** asks what you are writing: an empty map, a research book, a research paper, a blog series, a novel, a crime novel or a short story.
+- A template brings a book plan (parts and chapters as nodes, status Idea), a few starting nodes tied to the chapters they belong to, a category tree and, where it helps, its own text templates:
+  - research book: preface, introduction, two parts, conclusion, further reading; the book's question and main thesis;
+  - research paper: abstract to conclusion; research question, hypotheses H1 and H2;
+  - blog series: an introduction and three posts; the idea of the series;
+  - novel: three parts, nine chapters; protagonist, antagonist, setting, theme, and the inciting incident, midpoint, climax and resolution as events; character, place and scene templates;
+  - crime novel: crime, investigation, solution; detective, victim, killer, suspects, scene of the crime; "Who did it?" as a question, clues and red herrings as claims; suspect and clue templates;
+  - short story: one text; protagonist, setting, theme, turning moment.
+- The new project stays unsaved until you save it; its text templates are written into the project folder at the first save. Esc keeps the empty map.
+
 ## Text templates
 
 - A new text starts from its node type's template: a chapter with its title, a source (book, document) with Reference, Summary, Main ideas, Quotations and Where in the book, a person with Who and Contributions, a concept or term with Definition, Source and Use in the book, an event with Date and place… The cursor is put where writing begins.

@@ -327,11 +327,34 @@ function watchTexts() {
   })
 }
 
-// Text templates of the project (.mentegraf/templates/<type>.md)
-ipcMain.handle('templates-read', () => { try { return { templates: ProjectStore.readTemplates(currentDir) } } catch (e) { return { templates: {}, error: e.message } } })
+// Text templates of the project (.mentegraf/templates/<type>.md). A project without a folder yet
+// (new, maybe from a project template) keeps them here and gets them written at its first save.
+let pendingTemplates = null
+function writePendingTemplates() {
+  if (!pendingTemplates || !currentDir) return
+  Object.keys(pendingTemplates).forEach(type => {
+    try { ProjectStore.writeTemplate(currentDir, type, pendingTemplates[type]) } catch (e) { console.warn('Template not written:', type, e.message) }
+  })
+  pendingTemplates = null
+}
+ipcMain.handle('templates-read', () => {
+  if (!currentDir) return { templates: Object.assign({}, pendingTemplates || {}) }
+  try { return { templates: ProjectStore.readTemplates(currentDir) } } catch (e) { return { templates: {}, error: e.message } }
+})
 ipcMain.handle('templates-write', (event, type, text) => {
-  if (!currentDir) return { error: 'untitled' }
+  if (!currentDir) {
+    pendingTemplates = pendingTemplates || {}
+    if (typeof text === 'string') pendingTemplates[String(type)] = text; else delete pendingTemplates[String(type)]
+    return { ok: true }
+  }
   try { ProjectStore.writeTemplate(currentDir, type, typeof text === 'string' ? text : null); return { ok: true } } catch (e) { return { error: e.code || 'failed', message: e.message } }
+})
+// A project template's text templates, for the new project (only while it has no folder).
+ipcMain.handle('templates-pending', (event, map) => {
+  if (currentDir) return { error: 'has-folder' }
+  pendingTemplates = {}
+  if (map && typeof map === 'object') Object.keys(map).forEach(k => { if (typeof map[k] === 'string') pendingTemplates[k] = map[k] })
+  return { ok: true }
 })
 
 ipcMain.handle('fragment-new-path', (event, label, type, nodeId, taken) => {
@@ -498,6 +521,7 @@ function loadDir(dir) {
     return
   }
   currentDir = dir
+  pendingTemplates = null
   watchTexts()
   syncProjectWords()
   // Older builds kept the recovery file inside the project: move it out.
@@ -552,6 +576,7 @@ async function openFile() {
 function newProject() {
   if (!confirmDiscard()) return
   currentDir = null
+  pendingTemplates = null
   unwatchTexts()
   syncProjectWords()
   isDirty = false
@@ -587,7 +612,11 @@ async function saveFileAs() {
   }
   clearRecovery()        // the old location's recovery no longer applies
   try { Dictionary.copy(currentDir, dir) } catch (e) { console.warn('Word lists not copied:', e.message) }
+  if (currentDir) {
+    try { const own = ProjectStore.readTemplates(currentDir); Object.keys(own).forEach(k => ProjectStore.writeTemplate(dir, k, own[k])) } catch (e) { console.warn('Templates not copied:', e.message) }
+  }
   currentDir = dir
+  writePendingTemplates()
   watchTexts()
   syncProjectWords()
   updateTitle()
@@ -604,6 +633,7 @@ ipcMain.handle('save-data', async (event, data, fragments, opts) => {
     if (!dir) return false
     currentDir = dir
     syncProjectWords()
+    writePendingTemplates()
   }
   try {
     ProjectStore.writeFragments(currentDir, fragments || [])   // texts first, graph last
