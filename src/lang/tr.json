@@ -470,5 +470,15 @@
   "cfgListT": "Terim dizini",
   "cfgListK": "Ad dizini (kişiler, kurumlar, olaylar)",
   "cfgListAuto": "Dizinlere haritadaki düğümleri kendiliğinden ekle",
-  "cfgListsNote": "Listeler İçindekiler'in ardından, dizinler kitabın sonunda yer alır; boş kalacak olan konmaz. Sayfa numaralarını Word verir: dosyayı açınca alanları güncellemeyi sorduğunda Evet deyin."
+  "cfgListsNote": "Listeler İçindekiler'in ardından, dizinler kitabın sonunda yer alır; boş kalacak olan konmaz. Sayfa numaralarını Word verir: dosyayı açınca alanları güncellemeyi sorduğunda Evet deyin.",
+  "tplTitle": "Metin şablonları",
+  "tplType": "Düğüm türü",
+  "tplOther": "Diğer türler",
+  "tplReset": "Mentegraf'ınkine dön",
+  "tplTextNote": "Bu türden bir düğüme metin oluşturulunca metin bununla başlar.",
+  "tplNotesNote": "Yeni bir iddia ya da soru yakalanınca Notlar alanı bununla başlar.",
+  "tplIsOwn": "(Projenin kendi şablonu)",
+  "tplIsBuiltIn": "(Mentegraf'ın şablonu)",
+  "tplError": "Şablon kaydedilemedi.",
+  "tplHelp": "Yeni bir metin, türünün şablonuyla başlar. Yer tutucular: {{ad}} düğümün adı, {{açıklama}} açıklaması, {{tarih}} bugünün tarihi, {{imleç}} imlecin duracağı yer. Şablonlar projede .mentegraf/templates klasöründe durur."
 }

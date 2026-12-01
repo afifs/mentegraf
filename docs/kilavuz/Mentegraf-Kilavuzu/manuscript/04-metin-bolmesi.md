@@ -10,6 +10,21 @@ Haritadaki **her düğümün bir metni olabilir**: bir bölümün tam metni, bir
 
 Metin bölmesi haritanın sağında açılır (@fig:metin-bolmesi). Kenarından sürükleyerek genişletebilir, ⤢ ile tam genişliğe alabilirsiniz. Alt çubukta kelime sayısı ve kaydedilmemiş değişiklik uyarısı görünür. Metinler projeyle birlikte Ctrl+S ile kaydedilir.
 
+## Metin şablonları
+
+Yeni bir metin, düğümün türüne göre hazır bir yapıyla başlar. Bölüm yalnızca başlığıyla açılır. Kitap ya da belge türündeki bir kaynak notu Künye, Özet, Ana fikirler, Alıntılar ve Kitapta nerede? başlıklarıyla gelir. Kişi notu Kim ve Katkıları, kavram ve terim notu Tanım, Kaynak ve Kitapta kullanımı başlıklarıyla açılır. İmleç yazmaya başlanacak yerde durur. Yeni yakalanan bir iddianın Notlar alanı da "Dayanak, Karşı görüş, Kontrol" satırlarıyla başlar.
+
+Şablonları **Ayarlar → Metin şablonları** bölümünden değiştirirsiniz: türü seçin, metni düzenleyin, Kaydet'e basın. Şablonda şu yer tutucular kullanılabilir:
+
+| Yer tutucu | Yerine gelen |
+|---|---|
+| `{{ad}}` | düğümün adı |
+| `{{açıklama}}` | düğümün açıklaması |
+| `{{tarih}}` | bugünün tarihi |
+| `{{imleç}}` | imlecin duracağı yer |
+
+Değiştirdiğiniz şablon projenin klasörüne, `.mentegraf/templates/<tür>.md` dosyasına yazılır ve kitapla birlikte taşınır. **Mentegraf'ınkine dön** düğmesi bu dosyayı kaldırır.
+
 ## Markdown, ama görünmeden
 
 Metin Markdown olarak saklanır ve öyle görünür: `#`, `**`, `_` gibi işaretler yerinde durur, ama başlıklar büyük, vurgular kalın ya da italik, dipnot ve atıf işaretleri renkli gösterilir. Böylece metnin ne olduğunu her zaman görürsünüz; dışa aktarımda bir sürpriz olmaz. WYSIWYG bir editör yoktur; işaretleri araç çubuğu ve kısayollar sizin yerinize koyar:

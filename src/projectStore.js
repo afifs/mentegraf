@@ -1035,6 +1035,38 @@ function byPlace(x, y) { return x.path < y.path ? -1 : x.path > y.path ? 1 : x.l
 // A key that survives small edits: the start of each text, folded.
 function keyOf(paras) { return paras.map(p => foldText(p.text).replace(/[^\p{L}]+/gu, '').slice(0, 24)).sort().join('|') }
 
+// ───────── text templates ─────────
+// What a new text of a node type starts with (and, for claims and questions, what their notes start
+// with): one Markdown file per type in the project, .mentegraf/templates/<type>.md, so templates
+// travel and sync with the book. Types without a file use Mentegraf's own (templates.js).
+
+const TEMPLATE_DIR = '.mentegraf/templates'
+const TEMPLATE_NAME = /^[A-Za-z0-9_-]{1,40}$/
+
+// { type: text } for the project's own templates.
+function readTemplates(dir) {
+  const out = {}
+  if (!dir) return out
+  let names = []
+  try { names = fs.readdirSync(path.join(dir, TEMPLATE_DIR)) } catch (e) { return out }
+  names.forEach(f => {
+    const m = /^(.+)\.md$/i.exec(f)
+    if (!m || !TEMPLATE_NAME.test(m[1]) || isConflictName(f)) return
+    try { out[m[1]] = fs.readFileSync(path.join(dir, TEMPLATE_DIR, f), 'utf8').replace(/\r\n?/g, '\n') } catch (e) { /* unreadable: skip */ }
+  })
+  return out
+}
+
+// Write a type's template; text null = remove it (the type goes back to Mentegraf's own).
+function writeTemplate(dir, type, text) {
+  if (!dir) throw err('untitled', 'The project has no folder yet.')
+  if (!TEMPLATE_NAME.test(String(type || ''))) throw err('bad-type', 'Not a node type: ' + type)
+  const file = path.join(dir, TEMPLATE_DIR, type + '.md')
+  if (text == null) { try { fs.unlinkSync(file) } catch (e) { if (e.code !== 'ENOENT') throw e } return }
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  atomicWrite(file, String(text).replace(/\r\n?/g, '\n'))
+}
+
 // ───────── assets (images and CSV tables for figure and table nodes) ─────────
 
 const ASSET_TYPES = { png: 'figure', jpg: 'figure', jpeg: 'figure', gif: 'figure', webp: 'figure', svg: 'figure', csv: 'table' }
@@ -1075,5 +1107,5 @@ module.exports = {
   atomicWrite, classify, isProjectDir, readProject, writeProject, convertLegacy, checkNewProjectDir,
   TEXT_DIRS, slugify, fragmentAbs, newFragmentPath, readFragment, writeFragments, copyTextFolders,
   normalizeManuscript, normalizeClassification, countWords, fragmentStats, foldText, listTexts, searchTexts, mentionCounts, spellingVariants, similarParagraphs, punctuationIssues, assetKind, importAsset,
-  backupsToDrop
+  backupsToDrop, readTemplates, writeTemplate, TEMPLATE_DIR
 }

@@ -327,6 +327,13 @@ function watchTexts() {
   })
 }
 
+// Text templates of the project (.mentegraf/templates/<type>.md)
+ipcMain.handle('templates-read', () => { try { return { templates: ProjectStore.readTemplates(currentDir) } } catch (e) { return { templates: {}, error: e.message } } })
+ipcMain.handle('templates-write', (event, type, text) => {
+  if (!currentDir) return { error: 'untitled' }
+  try { ProjectStore.writeTemplate(currentDir, type, typeof text === 'string' ? text : null); return { ok: true } } catch (e) { return { error: e.code || 'failed', message: e.message } }
+})
+
 ipcMain.handle('fragment-new-path', (event, label, type, nodeId, taken) => {
   if (!currentDir) return { error: 'untitled' }
   try { return { path: ProjectStore.newFragmentPath(currentDir, label, type, nodeId, taken) } } catch (e) { return { error: 'failed', message: e.message } }

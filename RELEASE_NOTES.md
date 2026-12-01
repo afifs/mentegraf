@@ -1,5 +1,11 @@
 # Mentegraf v2.8.0 — Release Notes
 
+## Text templates
+
+- A new text starts from its node type's template: a chapter with its title, a source (book, document) with Reference, Summary, Main ideas, Quotations and Where in the book, a person with Who and Contributions, a concept or term with Definition, Source and Use in the book, an event with Date and place… The cursor is put where writing begins.
+- A newly captured claim or question starts its notes from its template (Grounds / Counter-view / Check; Why it matters / Possible answers).
+- **Settings → Text templates** shows each type's template and lets you change it. Placeholders: `{{ad}}` / `{{name}}`, `{{açıklama}}` / `{{description}}` (filled from the node), `{{tarih}}` / `{{date}}`, `{{imleç}}` / `{{cursor}}`. A changed template is kept in the project, `.mentegraf/templates/<type>.md`, and travels with the book; "Back to Mentegraf's own" removes it.
+
 ## Short repeats
 
 - The **repeat** check in the work queue also finds a sentence or two told again inside otherwise different paragraphs: an example retold in a few lines (Gutenberg's press and the wine press, Toyota's andon cord), a date and event given twice. Clicking such an item selects just those sentences in each chapter.

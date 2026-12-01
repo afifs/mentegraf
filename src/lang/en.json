@@ -470,5 +470,15 @@
   "cfgListT": "Index of terms",
   "cfgListK": "Index of names (people, institutions, events)",
   "cfgListAuto": "Add the map's nodes to the indexes automatically",
-  "cfgListsNote": "Lists follow the contents, indexes close the book; an empty one is left out. Word supplies the page numbers: answer Yes when it asks to update the fields on opening."
+  "cfgListsNote": "Lists follow the contents, indexes close the book; an empty one is left out. Word supplies the page numbers: answer Yes when it asks to update the fields on opening.",
+  "tplTitle": "Text templates",
+  "tplType": "Node type",
+  "tplOther": "Other types",
+  "tplReset": "Back to Mentegraf's own",
+  "tplTextNote": "A new text for a node of this type starts with this.",
+  "tplNotesNote": "A newly captured claim or question starts its notes with this.",
+  "tplIsOwn": "(The project's own template)",
+  "tplIsBuiltIn": "(Mentegraf's template)",
+  "tplError": "The template could not be saved.",
+  "tplHelp": "A new text starts with its type's template. Placeholders: {{name}} the node's name, {{description}} its description, {{date}} today's date, {{cursor}} where the cursor goes (the Turkish forms work too). Templates live in the project, in .mentegraf/templates."
 }

@@ -329,11 +329,17 @@
       <div class="cfg-note" data-l="cfgListsNote">Listeler içindekilerin ardından, dizinler kitabın sonunda yer alır. Sayfa numaralarını Word verir.</div>
     </div>
     <div class="cfg-note" id="cfgExportNote"></div>
+    <h3 data-l="tplTitle">Metin şablonları</h3>
+    <div class="cfg-field"><label for="tplType" data-l="tplType">Düğüm türü</label><select id="tplType"></select></div>
+    <textarea id="tplText" class="tpl-text" spellcheck="false" aria-label="template"></textarea>
+    <div class="tpl-row"><span id="tplNote" class="cfg-note"></span><button class="bt bg" id="tplReset" type="button" data-l="tplReset">Mentegraf'ınkine dön</button></div>
+    <div class="cfg-note" data-l="tplHelp">Yeni bir metin, türünün şablonuyla başlar. Yer tutucular: {{ad}} düğümün adı, {{açıklama}} açıklaması, {{tarih}} bugünün tarihi, {{imleç}} imlecin duracağı yer. Şablonlar projede .mentegraf/templates klasöründe durur.</div>
     <div class="br" style="margin-top:20px"><button class="bt bp" onclick="saveSettings()" data-l="saveLabel">Kaydet</button><button class="bt bg" onclick="closeSettings()" data-l="cancel">İptal</button></div>
   </div>
 </div>
 <script src="lib/codemirror.bundle.js"></script>
 <script src="projectFormat.js"></script>
+<script src="templates.js"></script>
 <script src="writer.js"></script>
 <script src="figures.js"></script>
 <script src="classify.js"></script>

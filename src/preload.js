@@ -6,6 +6,8 @@ contextBridge.exposeInMainWorld('mentegraf', {
   onAutoSaveFailed: (cb) => ipcRenderer.on('autosave-failed', (e, msg) => cb(msg)),
   saveData: (data, fragments, opts) => ipcRenderer.invoke('save-data', data, fragments, opts),
   fragmentNewPath: (label, type, nodeId, taken) => ipcRenderer.invoke('fragment-new-path', label, type, nodeId, taken),
+  templatesRead: () => ipcRenderer.invoke('templates-read'),
+  templatesWrite: (type, text) => ipcRenderer.invoke('templates-write', type, text),
   fragmentRead: (p) => ipcRenderer.invoke('fragment-read', p),
   fragmentStats: (paths) => ipcRenderer.invoke('fragment-stats', paths),
   textSearch: (query, opts) => ipcRenderer.invoke('text-search', query, opts),

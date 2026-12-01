@@ -102,6 +102,8 @@ var Argue = (function () {
     var t = catById(kind)
     n.data({ label: text, type: kind, color: t ? t.color : '#888', argStatus: DEFAULT[kind] })
     if (passage) n.data('passage', passage)
+    // the claim's or question's notes start from its template (Settings → Text templates)
+    if (window.Templates) Templates.notesFor(n).then(function (t) { if (t && !n.data('notes')) n.data('notes', t) })
     cy.add({ data: { id: newId('e'), source: host.id(), target: n.id(), weight: 3, edgeType: 'contains', note: '' } })
     snapshot()
     bump()

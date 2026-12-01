@@ -1219,19 +1219,26 @@ var Writer = (function () {
     return taken
   }
 
-  function starterText(node) {
-    return '---\nmentegraf-node: ' + node.id() + '\n---\n\n# ' + (node.data('label') || '') + '\n\n'
+  // A new text: the metadata block that ties it to its node, then its type's template (templates.js).
+  // Returns { text, cursor } (cursor: where to put the cursor, -1 = at the end).
+  async function starterText(node) {
+    var head = '---\nmentegraf-node: ' + node.id() + '\n---\n\n'
+    var t = window.Templates ? await Templates.textFor(node) : null
+    if (!t) return { text: head + '# ' + (node.data('label') || '') + '\n\n', cursor: -1 }
+    return { text: head + t.text, cursor: t.cursor < 0 ? -1 : head.length + t.cursor }
   }
 
   // opts.focus === false: open the text but leave the keyboard where it is (e.g. in the book plan).
   async function openForNode(node, opts) {
     if (!node || !node.isNode || !node.isNode() || !api()) return
-    var path = node.data('fragment')
+    var path = node.data('fragment'), cursorAt = -1
     if (!path) {
       var res = await api().fragmentNewPath(node.data('label'), node.data('type'), node.id(), takenPaths())
       if (res.error) { alert(L(res.error === 'untitled' ? 'saveFirst' : 'textError') + (res.message ? '\n\n' + res.message : '')); return }
       path = res.path
-      buffers[path] = { state: makeState(starterText(node)), saved: null }
+      var st = await starterText(node)
+      buffers[path] = { state: makeState(st.text), saved: null }
+      cursorAt = st.cursor
       node.data('fragment', path)
       if (typeof snapshot === 'function') snapshot()
       updatePanel(node)
@@ -1240,14 +1247,16 @@ var Writer = (function () {
       if (r.error) { alert(L('textError') + '\n\n' + r.message); return }
       if (!r.exists) {
         if (!confirm(L('textMissing') + '\n\n' + path)) return
-        buffers[path] = { state: makeState(starterText(node)), saved: null }
+        var st2 = await starterText(node)
+        buffers[path] = { state: makeState(st2.text), saved: null }
+        cursorAt = st2.cursor
       } else {
         buffers[path] = { state: makeState(r.text), saved: r.text }
       }
     }
     var keep = !!(opts && opts.focus === false)
     show(path, node, keep)
-    if (view && !keep) view.dispatch({ selection: { anchor: view.state.doc.length } })
+    if (view && !keep) view.dispatch({ selection: { anchor: cursorAt >= 0 && cursorAt <= view.state.doc.length ? cursorAt : view.state.doc.length } })
   }
 
   function updatePanel(node) {
