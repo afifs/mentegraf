@@ -421,7 +421,7 @@
   "au_suspicious": "şüpheli",
   "au_suspiciousTip": "Yazım denetiminin yakalayamadığı, kolayca karışan sözcükler (kar / kâr, hala / hâlâ). Liste projede: .mentegraf/suspicious.txt. Tıkladıkça geçtiği yerler sırayla açılır; hepsi doğruysa ✓ ile listeden çıkarın.",
   "au_repeat": "tekrar",
-  "au_repeatTip": "Farklı bölümlerde birbirine çok benzeyen paragraflar: aynı kavram yeniden açıklanıyor ya da aynı örnek yeniden anlatılıyor olabilir. Tıkladıkça paragraflar sırayla açılır.",
+  "au_repeatTip": "Farklı bölümlerde birbirine çok benzeyen paragraflar ya da bir iki cümle: aynı kavram yeniden açıklanıyor ya da aynı örnek yeniden anlatılıyor olabilir. Tıkladıkça yerler sırayla açılır; kısa tekrarda yalnızca o cümleler seçilir.",
   "au_repeatText": "%t (%c)",
   "au_where": "%i / %n. Sonraki yer için yeniden tıklayın.",
   "queueBook": "Kitap geneli: terim, yazım, şüpheli sözcük, tekrar",

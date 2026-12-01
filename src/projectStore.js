@@ -864,61 +864,176 @@ function punctuationNow(dir, opts) {
   return { rules: out }
 }
 
-// Paragraphs in different texts that say much the same thing (a concept explained again,
-// an example told twice). Each paragraph becomes a weighted bag of word stems (rare words
-// weigh more); pairs whose cosine similarity reaches opts.min (default 0.3) are joined into
-// clusters. Returns { clusters: [{ key, score, paras: [{ path, line, text }] }] }, strongest first.
+// Paragraphs and passages in different texts that say much the same thing (a concept explained
+// again, an example told twice). Two levels:
+//  - paragraphs: a whole paragraph close to one in another text;
+//  - passages: one or two sentences inside otherwise different paragraphs (an example retold in
+//    a few lines: "Gutenberg's press came from the wine press").
+// Each unit becomes a weighted bag of word stems (rare words weigh more, names a little more);
+// only units sharing a few rare stems are compared (an index of the rare stems finds them), and
+// pairs whose cosine similarity reaches opts.min (paragraphs, default 0.3) or opts.minPassage
+// (default 0.35) are joined into clusters. Footnote texts and source entries (bibliography lines,
+// "Surname, Name. *Title*…") are not read: the same source cited twice is not a repeat.
+// Returns { clusters: [{ key, kind: 'paragraph' | 'passage', score, paras: [{ path, line, col, len, text }] }] },
+// strongest first. For a passage col/len mark the sentences on the line.
 const STOP_WORDS = new Set(('ve ile bir bu da de ki icin gibi daha cok olan olarak ama ancak en her ne su ya veya hem kadar sonra once ise yani gore bunu bunun buna bunlar ' +
   'sey diye oldu olur olmasi olmak degil var yok kendi diger ayni boyle sekilde nasil neden cunku ayrica tum butun bazi baska icinde uzerinde arasinda ilgili zaman fakat ' +
   'oysa hatta bile the and of to in is that for it as with are this by on be or from an which').split(' '))
+// A source entry: "Surname, Name. *Title*…", or a short line with an italic title and a year or a publisher.
+function sourceLine(line) {
+  if (BIBLIO.test(line)) return true
+  if (!/\*[^*]{3,}\*/.test(line) || (line.match(/\S+/g) || []).length >= 45) return false
+  if (!/(\b(1[5-9]|20)\d\d\b|çev\.|Press|Yayınlar|Publishers|Journal)/.test(line)) return false
+  return !/[.!?…]\s+\p{Lu}[^*]*[.!?…]\s+\p{Lu}/u.test(line.replace(/\*[^*]*\*/g, ''))   // two sentences of prose: not a source
+}
 function similarParagraphs(dir, opts) { return cached('repeats', dir, opts, () => similarParagraphsNow(dir, opts)) }
+
+// Stems of a stretch of a line: [{ s, name }] (name: a capitalised word not opening a sentence).
+function stemsOf(text) {
+  const out = [], re = /\p{L}{3,}/gu
+  let m, first = true
+  while ((m = re.exec(text))) {
+    const f = foldText(m[0])
+    const opens = first || /[.!?…:]\s*["“”'’(]*$/.test(text.slice(Math.max(0, m.index - 4), m.index))
+    first = false
+    if (STOP_WORDS.has(f)) continue
+    out.push({ s: f.slice(0, 5), name: !opens && /^\p{Lu}/u.test(m[0]) })
+  }
+  return out
+}
+// Sentences of a (blanked) line: [{ from, to }]
+function sentencesOf(b) {
+  const out = [], re = /[^.!?…]+(?:[.!?…]+["”’)\]]*|$)/g
+  let m
+  while ((m = re.exec(b))) {
+    if (!m[0]) { re.lastIndex++; continue }
+    const from = m.index + (m[0].length - m[0].trimStart().length), to = m.index + m[0].trimEnd().length
+    if (to > from) out.push({ from, to })
+  }
+  return out
+}
+// Weighted vectors over a set of units; the rare stems of each unit go into an index.
+function weigh(units, rareShare) {
+  const N = units.length, df = new Map()
+  units.forEach(u => new Set(u.words.map(w => w.s)).forEach(s => df.set(s, (df.get(s) || 0) + 1)))
+  const rareMax = Math.max(8, N * rareShare)
+  const index = new Map()
+  units.forEach((u, i) => {
+    const tf = new Map(), names = new Set()
+    u.words.forEach(w => { tf.set(w.s, (tf.get(w.s) || 0) + 1); if (w.name) names.add(w.s) })
+    u.vec = new Map(); let n2 = 0
+    tf.forEach((c, s) => {
+      const d = df.get(s)
+      if (d > N * 0.05) return
+      const v = (1 + Math.log(c)) * Math.log(N / d) * (names.has(s) ? 1.5 : 1)
+      n2 += v * v                    // a word found nowhere else still counts against the likeness
+      if (d < 2) return
+      u.vec.set(s, v)
+      if (d <= rareMax) { let a = index.get(s); if (!a) index.set(s, a = []); a.push(i) }
+    })
+    u.norm = Math.sqrt(n2) || 1
+  })
+  return index
+}
+// Pairs of units in different texts sharing at least `shared` rare stems, with cosine >= min.
+function similarPairs(units, index, min, shared) {
+  const out = []
+  units.forEach((u, i) => {
+    const cnt = new Map()
+    u.vec.forEach((v, s) => { const a = index.get(s); if (a) a.forEach(j => { if (j > i && units[j].path !== u.path) cnt.set(j, (cnt.get(j) || 0) + 1) }) })
+    cnt.forEach((c, j) => {
+      if (c < shared) return
+      const w = units[j], [a, b] = u.vec.size < w.vec.size ? [u, w] : [w, u]
+      let dot = 0
+      a.vec.forEach((v, s) => { const x = b.vec.get(s); if (x) dot += v * x })
+      const cos = dot / (u.norm * w.norm)
+      if (cos >= min) out.push({ i, j, cos })
+    })
+  })
+  return out
+}
+
 function similarParagraphsNow(dir, opts) {
   opts = opts || {}
   const min = typeof opts.min === 'number' ? opts.min : 0.3
-  const P = []
+  const minPassage = typeof opts.minPassage === 'number' ? opts.minPassage : 0.35
+  const P = [], S = []     // paragraphs, passages (one or two sentences)
   bodyTexts(dir, opts).forEach(t => {
     for (let i = t.start; i < t.lines.length; i++) {
       const line = t.lines[i]
-      if (!proseLine(line) || /^\s*[-*+]\s|^\s*\d+\.\s/.test(line)) continue
-      if (BIBLIO.test(line)) continue      // a bibliography entry
-      const words = (foldText(blankMarkup(line)).match(/\p{L}{3,}/gu) || []).filter(w => !STOP_WORDS.has(w)).map(w => w.slice(0, 5))
-      if (words.length < 12) continue
-      P.push({ path: t.rel, line: i + 1, words, text: line.replace(/\s\^[a-z0-9]{4,12}\s*$/, '').trim() })
+      if (!proseLine(line) || /^\s*[-*+]\s|^\s*\d+\.\s/.test(line) || sourceLine(line)) continue
+      const b = blankMarkup(line)
+      const text = line.replace(/\s\^[a-z0-9]{4,12}\s*$/, '').trim()
+      const words = stemsOf(b)
+      if (words.length >= 12) P.push({ path: t.rel, line: i + 1, words, text, col: 0, len: line.length })
+      const sents = sentencesOf(b).map(s => Object.assign(s, { words: stemsOf(b.slice(s.from, s.to)) }))
+      for (let k = 0; k < sents.length; k++) {
+        for (let size = 1; size <= 2 && k + size <= sents.length; size++) {
+          const part = sents.slice(k, k + size), ws = [].concat(...part.map(p => p.words))
+          if (ws.length < (size === 1 ? 8 : 12)) continue
+          S.push({ path: t.rel, line: i + 1, words: ws, parts: part, line_: line })
+        }
+      }
     }
   })
-  const N = P.length, df = new Map()
-  P.forEach(p => new Set(p.words).forEach(w => df.set(w, (df.get(w) || 0) + 1)))
-  P.forEach(p => {
-    const tf = new Map(); p.words.forEach(w => tf.set(w, (tf.get(w) || 0) + 1))
-    p.vec = new Map(); let norm = 0
-    tf.forEach((c, w) => { const d = df.get(w); if (d > N * 0.05 || d < 2) return; const v = (1 + Math.log(c)) * Math.log(N / d); p.vec.set(w, v); norm += v * v })
-    p.norm = Math.sqrt(norm) || 1
-  })
+
+  const clusters = []
+  // paragraphs
+  const pPairs = similarPairs(P, weigh(P, 0.01), min, 2)
   const parent = P.map((p, i) => i)
   const find = i => { while (parent[i] !== i) i = parent[i] = parent[parent[i]]; return i }
   const best = new Map()
-  for (let a = 0; a < N; a++) for (let b = a + 1; b < N; b++) {
-    const A = P[a], B = P[b]
-    if (A.path === B.path) continue
-    const [s, l] = A.vec.size < B.vec.size ? [A, B] : [B, A]
-    let dot = 0; s.vec.forEach((v, w) => { const u = l.vec.get(w); if (u) dot += v * u })
-    const c = dot / (A.norm * B.norm)
-    if (c < min) continue
-    parent[find(a)] = find(b)
-    best.set(a, Math.max(best.get(a) || 0, c)); best.set(b, Math.max(best.get(b) || 0, c))
-  }
+  pPairs.forEach(({ i, j, cos }) => { parent[find(i)] = find(j); best.set(i, Math.max(best.get(i) || 0, cos)); best.set(j, Math.max(best.get(j) || 0, cos)) })
+  const groupOf = new Map()      // "path:line" -> paragraph cluster
   const byRoot = new Map()
   best.forEach((c, i) => { const r = find(i); let g = byRoot.get(r); if (!g) byRoot.set(r, g = { score: 0, idx: [] }); g.idx.push(i); g.score = Math.max(g.score, c) })
-  const clusters = []
-  byRoot.forEach(g => {
-    const paras = g.idx.map(i => P[i]).sort((x, y) => (x.path < y.path ? -1 : x.path > y.path ? 1 : x.line - y.line))
-    // a key that survives small edits: the start of each paragraph, folded
-    const key = 'rp:' + paras.map(p => foldText(p.text).replace(/[^\p{L}]+/gu, '').slice(0, 24)).sort().join('|')
-    clusters.push({ key, score: Math.round(g.score * 100) / 100, paras: paras.map(p => ({ path: p.path, line: p.line, text: p.text.slice(0, 200) })) })
+  byRoot.forEach((g, r) => {
+    g.idx.forEach(i => groupOf.set(P[i].path + ':' + P[i].line, r))
+    const paras = g.idx.map(i => P[i]).sort(byPlace)
+    clusters.push({ key: 'rp:' + keyOf(paras), kind: 'paragraph', score: Math.round(g.score * 100) / 100,
+      paras: paras.map(p => ({ path: p.path, line: p.line, col: 0, len: p.len, text: p.text.slice(0, 200) })) })
   })
+
+  // passages: pairs not already inside one paragraph cluster; a paragraph keeps its best passage
+  const sPairs = similarPairs(S, weigh(S, 0.004), minPassage, 3)
+  const placeId = new Map(), places = []
+  const place = u => { const k = u.path + ':' + u.line; if (!placeId.has(k)) { placeId.set(k, places.length); places.push({ k, u, cos: 0 }) } return placeId.get(k) }
+  const links = []
+  // The sentences of a passage that carry the shared words: a sentence at either end with none
+  // of them is left out, so only the repeated lines are selected.
+  const trim = (u, other) => {
+    let parts = u.parts
+    const has = p => p.words.some(w => other.vec.has(w.s) && u.vec.has(w.s))
+    while (parts.length > 1 && !has(parts[0])) parts = parts.slice(1)
+    while (parts.length > 1 && !has(parts[parts.length - 1])) parts = parts.slice(0, -1)
+    const from = parts[0].from, to = parts[parts.length - 1].to
+    return { path: u.path, line: u.line, col: from, len: to - from, text: u.line_.slice(from, to) }
+  }
+  sPairs.forEach(({ i, j, cos }) => {
+    const a = S[i], b = S[j], ka = a.path + ':' + a.line, kb = b.path + ':' + b.line
+    if (groupOf.has(ka) && groupOf.get(ka) === groupOf.get(kb)) return
+    const pa = place(a), pb = place(b)
+    if (places[pa].cos < cos) { places[pa].cos = cos; places[pa].u = trim(a, b) }
+    if (places[pb].cos < cos) { places[pb].cos = cos; places[pb].u = trim(b, a) }
+    links.push([pa, pb, cos])
+  })
+  const up = places.map((p, i) => i)
+  const findP = i => { while (up[i] !== i) i = up[i] = up[up[i]]; return i }
+  links.forEach(([a, b]) => { up[findP(a)] = findP(b) })
+  const groups = new Map()
+  links.forEach(([a, b, cos]) => { const r = findP(a); let g = groups.get(r); if (!g) groups.set(r, g = { score: 0, idx: new Set() }); g.idx.add(a); g.idx.add(b); g.score = Math.max(g.score, cos) })
+  groups.forEach(g => {
+    const paras = [...g.idx].map(i => places[i].u).sort(byPlace)
+    clusters.push({ key: 'rs:' + keyOf(paras), kind: 'passage', score: Math.round(g.score * 100) / 100,
+      paras: paras.map(p => ({ path: p.path, line: p.line, col: p.col, len: p.len, text: p.text.slice(0, 200) })) })
+  })
+
   clusters.sort((x, y) => y.score - x.score)
   return { clusters }
 }
+function byPlace(x, y) { return x.path < y.path ? -1 : x.path > y.path ? 1 : x.line - y.line }
+// A key that survives small edits: the start of each text, folded.
+function keyOf(paras) { return paras.map(p => foldText(p.text).replace(/[^\p{L}]+/gu, '').slice(0, 24)).sort().join('|') }
 
 // ───────── assets (images and CSV tables for figure and table nodes) ─────────
 

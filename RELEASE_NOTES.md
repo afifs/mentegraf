@@ -1,3 +1,12 @@
+# Mentegraf v2.8.0 — Release Notes
+
+## Short repeats
+
+- The **repeat** check in the work queue also finds a sentence or two told again inside otherwise different paragraphs: an example retold in a few lines (Gutenberg's press and the wine press, Toyota's andon cord), a date and event given twice. Clicking such an item selects just those sentences in each chapter.
+- Source entries are no longer taken for repeats: footnote texts and bibliography lines (the same book cited in two chapters, a further-reading list) are not read.
+- Words found in only one paragraph now count against its likeness to others, so short paragraphs that share a few words are not over-rated.
+- Only units sharing a few rare words are compared, so the check stays quick on a whole book.
+
 # Mentegraf v2.7.1 — Release Notes
 
 - Word: captions of figures, pictures and tables use Word's standard **Caption** style ("Resim Yazısı" in Turkish Word) instead of Pandoc's Image Caption / Table Caption, so a Word template's own caption style applies without retouching. The image paragraph keeps Pandoc's **Captioned Figure** style; give that style the look you want in the template. Table captions stand above the table.

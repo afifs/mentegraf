@@ -15,7 +15,8 @@
 //  spelling     a word is written in more than one way across the chapters ("geri bildirim" /
 //               "geribildirim", "hâlâ" / "hala"); the most used way is taken as the house style.
 //  repeat       paragraphs in different chapters say much the same thing (a concept explained
-//               again, an example told twice).
+//               again, an example told twice), or a sentence or two inside otherwise different
+//               paragraphs does (an example retold in a few lines); then only those are selected.
 //  punct        punctuation against the TDK rules, per chapter and rule (Turkish projects): a long
 //               dash inside a sentence, a space before or none after a mark, two or four dots,
 //               a comma with ve / veya / yahut / ya da.
@@ -219,7 +220,7 @@ var Audit = (function () {
         var start = c.paras[0].text.replace(/\[\^[^\]]*\]|\[@[^\]]*\]|\{[^}]*\}|[*_\[\]]/g, '').replace(/\s+/g, ' ').trim()
         if (start.length > 70) start = start.slice(0, 68).replace(/\s+\S*$/, '') + '…'
         out.push({ sub: 'repeat', key: c.key, node: first.node, group: null, book: true,
-          hits: c.paras.map(function (p) { return { path: p.path, line: p.line, col: 0, len: 100000 } }),
+          hits: c.paras.map(function (p) { return c.kind === 'passage' ? { path: p.path, line: p.line, col: p.col || 0, len: p.len || 100000 } : { path: p.path, line: p.line, col: 0, len: 100000 } }),
           text: L('au_repeatText').replace('%t', quote(start)).replace('%c', names.join(', ')), done: keyOk(c.key) })
       })
     }

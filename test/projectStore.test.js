@@ -420,6 +420,29 @@ test('similar paragraphs in different texts are clustered; a paragraph only like
   assert.ok(!Store.similarParagraphs(dir, o).clusters.some(x => x.paras.some(p => /Dunbar/.test(p.text))))
 })
 
+test('a short repeat inside otherwise different paragraphs is found and its sentences are marked', () => {
+  const dir = path.join(tmp(), 'Book'); Store.writeProject(dir, sample())
+  const filler = (n, tag) => Array.from({ length: n }, (_, i) => tag + ' ' + i + ' konusu ' + ['deniz', 'orman', 'şehir', 'müzik', 'tarih', 'kimya', 'yazılım', 'mimari', 'tiyatro', 'dağcılık'][i % 10] + ' üzerine farklı sözcüklerle yazılmış bir anlatı; sayılar ' + (i * 7) + ' ile ' + (i * 13) + ' arasında, renkler ' + ['kırmızı', 'mavi', 'yeşil', 'sarı', 'mor'][i % 5] + ' ve ' + ['gümüş', 'bakır', 'demir'][i % 3] + '.').join('\n\n')
+  const a = 'Örgütlerde öğrenme üzerine uzun bir giriş yapılıyor, yöneticilerin raporlarına ve toplantı düzenine değiniliyor. Toyota’nın andon kordonu sayesinde herhangi bir hat çalışanı kusur fark ettiğinde tüm montaj hattını durdurabiliyordu. Sonra konu bambaşka bir yöne, bütçe planlamasına ve yıllık hedeflere geçiyor.'
+  const b = 'Kriz anlarında haberleşmenin hızı belirleyici oluyor, çünkü merkez her şeyi göremiyor ve yerel bilgi kayboluyor. Toyota’daki andon kordonu, kusur gören her çalışanın montaj hattını durdurmasına izin veriyordu. Bu bölümün geri kalanı ise iklim modellerine ve tahminlerin sınırlarına ayrılmış.'
+  const o = { overrides: { 'manuscript/a.md': filler(150, 'Birinci') + '\n\n' + a, 'manuscript/b.md': b + '\n\n' + filler(150, 'İkinci') } }
+  const c = Store.similarParagraphs(dir, o).clusters.filter(x => x.kind === 'passage')
+  assert.strictEqual(c.length, 1, JSON.stringify(Store.similarParagraphs(dir, o).clusters.map(x => [x.kind, x.score, x.paras.map(p => p.text.slice(0, 30))])))
+  assert.ok(c[0].key.startsWith('rs:'))
+  const marked = c[0].paras.map(p => (o.overrides[p.path].split('\n')[p.line - 1]).slice(p.col, p.col + p.len))
+  assert.ok(marked.every(s => /andon/.test(s) && s.length < 160), JSON.stringify(marked))
+  assert.ok(!Store.similarParagraphs(dir, o).clusters.some(x => x.kind === 'paragraph' && x.paras.some(p => /andon/.test(p.text))), 'not a paragraph repeat')
+})
+
+test('source entries are not repeats: the same book cited in two chapters', () => {
+  const dir = path.join(tmp(), 'Book'); Store.writeProject(dir, sample())
+  const filler = (n, tag) => Array.from({ length: n }, (_, i) => tag + ' ' + i + ' konusu ' + ['deniz', 'orman', 'şehir', 'müzik', 'tarih', 'kimya', 'yazılım', 'mimari'][i % 8] + ' üzerine farklı sözcüklerle yazılmış bir anlatı; sayılar ' + (i * 7) + ' ile ' + (i * 13) + ' arasında.').join('\n\n')
+  const src = 'Walker, Brian; Salt, David. *Resilience Thinking: Sustaining Ecosystems and People in a Changing World*. Washington: Island Press, 2006.'
+  const src2 = 'Brian Walker ve David Salt, *Resilience Thinking: Sustaining Ecosystems and People in a Changing World*, Island Press, 2006.'
+  const o = { overrides: { 'manuscript/a.md': filler(20, 'Bir') + '\n\n' + src, 'manuscript/b.md': src2 + '\n\n' + filler(20, 'İki') } }
+  assert.ok(!Store.similarParagraphs(dir, o).clusters.some(x => x.paras.some(p => /Resilience/.test(p.text))))
+})
+
 test('punctuation: long dash in a sentence, spaces, dots, comma with ve / ya da', () => {
   const dir = path.join(tmp(), 'Book'); Store.writeProject(dir, sample())
   const text = [

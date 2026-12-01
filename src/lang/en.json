@@ -421,7 +421,7 @@
   "au_suspicious": "suspicious",
   "au_suspiciousTip": "Easily confused words the spell checker cannot catch (kar / kâr, hala / hâlâ). The list is in the project: .mentegraf/suspicious.txt. Each click opens the next place; if they are all right, take it off the list with ✓.",
   "au_repeat": "repeat",
-  "au_repeatTip": "Paragraphs in different chapters that are very much alike: a concept explained again, or an example told twice. Each click opens the next paragraph.",
+  "au_repeatTip": "Paragraphs, or a sentence or two, in different chapters that are very much alike: a concept explained again, or an example told twice. Each click opens the next place; for a short repeat only those sentences are selected.",
   "au_repeatText": "%t — %c",
   "au_where": "%i of %n — click again for the next place",
   "queueBook": "Whole book: terms, spelling, suspicious words, repeats",
