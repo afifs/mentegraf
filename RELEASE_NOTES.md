@@ -1,3 +1,7 @@
+# Mentegraf v2.8.1 — Release Notes
+
+- Packaging fixed: the app's code goes into the package again (electron-builder 26 stopped with "src/main.js not found"), and the icons are copied next to it, where the packaged app looks for them. The Linux .deb names its maintainer and ties the running window to its menu entry.
+
 # Mentegraf v2.8.0 — Release Notes
 
 ## Project templates

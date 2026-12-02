@@ -1,11 +1,12 @@
 {
   "name": "mentegraf",
-  "version": "2.8.0",
+  "version": "2.8.1",
   "description": "Author's Visual Knowledge Graph Tool",
   "main": "src/main.js",
   "author": "Afif Say",
   "license": "MIT",
   "homepage": "https://www.afifsay.org",
+  "desktopName": "mentegraf.desktop",
   "scripts": {
     "start": "electron .",
     "dev": "electron . --dev",
@@ -48,8 +49,8 @@
     ],
     "extraResources": [
       {
-        "from": "src/",
-        "to": "src/",
+        "from": "assets/",
+        "to": "assets/",
         "filter": [
           "**/*"
         ]
@@ -91,7 +92,9 @@
         "deb"
       ],
       "icon": "assets/icon.png",
-      "category": "Office"
+      "category": "Office",
+      "maintainer": "Afif Say <afifsay@gmail.com>",
+      "syncDesktopName": true
     },
     "fileAssociations": [
       {
