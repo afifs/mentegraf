@@ -508,13 +508,29 @@ function isTranslationDir(dir) {
   try { return JSON.parse(readOrNull(manifestPath(dir)) || '{}').kind === 'translation' } catch (e) { return false }
 }
 
+// The saved marks of a translation project's chapters, by text path: { path: { same, omit } }
+// (chapter node data "trMarks", translation.js). null when the project is not a translation.
+function translationMarks(dir) {
+  if (!isTranslationDir(dir)) return null
+  const out = {}
+  const nodesDir = path.join(dir, 'graph', 'nodes')
+  listJson(nodesDir).forEach(name => {
+    try {
+      const d = JSON.parse(fs.readFileSync(path.join(nodesDir, name), 'utf8'))
+      if (d && typeof d.fragment === 'string') out[d.fragment] = d.trMarks && typeof d.trMarks === 'object' ? d.trMarks : {}
+    } catch (e) { /* unreadable: no marks */ }
+  })
+  return out
+}
+
 // A text as the checks see it: in a translation project its untranslated paragraphs (still the
-// same as the Original in original/) are blanked, keeping lines and columns.
-function forChecks(dir, rel, text, translation) {
-  if (!translation || text == null) return text
+// same as the Original in original/) and those marked "as is" are blanked, keeping lines and
+// columns. marks: translationMarks(dir), or null/false for other projects.
+function forChecks(dir, rel, text, marks) {
+  if (!marks || text == null) return text
   let orig = null
   try { orig = readOrNull(path.join(dir, 'original', rel)) } catch (e) { orig = null }
-  return orig == null ? text : TranslationCore.maskUntranslated(text, orig)
+  return orig == null ? text : TranslationCore.maskUntranslated(text, orig, (marks[rel] || {}).same)
 }
 
 function listTexts(dir) {
@@ -548,7 +564,7 @@ function mentionCounts(dir, terms, opts) {
   })
   const counts = {}
   const letter = /[\p{L}\p{N}]/u
-  const translation = isTranslationDir(dir)
+  const translation = translationMarks(dir)
   paths.forEach(rel => {
     let text = typeof overrides[rel] === 'string' ? overrides[rel] : null
     if (text == null && dir) { try { const r = readFragment(dir, rel); text = r.exists ? r.text : null } catch (e) { text = null } }
@@ -622,7 +638,7 @@ function searchTexts(dir, query, opts) {
   const limit = opts.limit || 300
   const files = []
   let total = 0, truncated = false
-  const skip = !!opts.skipUntranslated && isTranslationDir(dir)     // the checks ask for this, not the search box
+  const skip = !!opts.skipUntranslated && translationMarks(dir)     // the checks ask for this, not the search box
   paths.forEach(rel => {
     let text = typeof overrides[rel] === 'string' ? overrides[rel] : null
     if (text == null && dir) { try { const r = readFragment(dir, rel); text = r.exists ? r.text : null } catch (e) { text = null } }
@@ -668,7 +684,7 @@ function bodyTexts(dir, opts) {
   Object.keys(overrides).forEach(p => { if (paths.indexOf(p) < 0) paths.push(p) })
   if (Array.isArray(opts.only)) { const set = new Set(opts.only); paths = paths.filter(p => set.has(p)) }
   const out = []
-  const translation = isTranslationDir(dir)
+  const translation = translationMarks(dir)
   paths.forEach(rel => {
     let text = typeof overrides[rel] === 'string' ? overrides[rel] : null
     if (text == null && dir) { try { const r = readFragment(dir, rel); text = r.exists ? r.text : null } catch (e) { text = null } }
@@ -702,7 +718,7 @@ function cached(name, dir, opts, fn, extra) {
   const sig = [name, dir || '', o.min == null ? '' : o.min, extra || ''].concat(paths.map(rel => {
     if (typeof overrides[rel] === 'string') { const s = overrides[rel]; let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return rel + '=' + s.length + ':' + h }
     let o = ''
-    try { const os = fs.statSync(path.join(dir, 'original', rel)); o = '|' + os.mtimeMs + ':' + os.size } catch (e) { /* no Original */ }
+    try { const os = fs.statSync(path.join(dir, 'original', rel)); o = '|' + os.mtimeMs + ':' + os.size + '|' + fs.statSync(path.join(dir, 'graph', 'nodes')).mtimeMs } catch (e) { /* no Original */ }
     try { const st = fs.statSync(fragmentAbs(dir, rel)); return rel + '@' + st.mtimeMs + ':' + st.size + o } catch (e) { return rel + '!' }
   })).join('\n')
   const hit = checkCache.get(name)
@@ -1147,5 +1163,5 @@ module.exports = {
   atomicWrite, classify, isProjectDir, readProject, writeProject, convertLegacy, checkNewProjectDir,
   TEXT_DIRS, slugify, fragmentAbs, newFragmentPath, readFragment, writeFragments, copyTextFolders,
   normalizeManuscript, normalizeClassification, countWords, fragmentStats, foldText, listTexts, searchTexts, mentionCounts, spellingVariants, similarParagraphs, punctuationIssues, assetKind, importAsset,
-  backupsToDrop, readTemplates, writeTemplate, TEMPLATE_DIR
+  backupsToDrop, readTemplates, writeTemplate, TEMPLATE_DIR, translationMarks
 }

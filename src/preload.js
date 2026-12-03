@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld('mentegraf', {
   templatesPending: (map) => ipcRenderer.invoke('templates-pending', map),
   fragmentRead: (p) => ipcRenderer.invoke('fragment-read', p),
   fragmentStats: (paths) => ipcRenderer.invoke('fragment-stats', paths),
+  translationProgress: (opts) => ipcRenderer.invoke('translation-progress', opts),
   textSearch: (query, opts) => ipcRenderer.invoke('text-search', query, opts),
   textMentions: (terms, opts) => ipcRenderer.invoke('text-mentions', terms, opts),
   textVariants: (opts) => ipcRenderer.invoke('text-variants', opts),

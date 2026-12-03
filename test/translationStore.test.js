@@ -150,4 +150,34 @@ test('ordinary projects: checks see every paragraph', () => {
   assert.ok(Store.mentionCounts(orig, ['İlk paragraf']).counts['İlk paragraf'])
 })
 
+test('progress per chapter: counts, places of untranslated and missing paragraphs, marks from the editor', () => {
+  const orig = original(), dir = path.join(tmp(), 'Book')
+  TS.fromProject(orig, dir, { targetLang: 'en' })
+  const rel = 'manuscript/giris.md'
+  const text = read(dir, rel).replace('İkinci paragraf.', 'Second paragraph.')
+  fs.writeFileSync(path.join(dir, rel), text)
+  const p = TS.progress(dir, {}).chapters
+  assert.deepStrictEqual([p[rel].done, p[rel].total], [1, 2])
+  assert.strictEqual(p[rel].untranslated.length, 1)
+  const u = p[rel].untranslated[0], line = text.split('\n')[u.line - 1]
+  assert.ok(line.slice(u.col, u.col + u.len).startsWith('İlk paragraf.'), line)
+  const withMark = TS.progress(dir, { marks: { [rel]: { same: ['keep01'], omit: [] } } }).chapters[rel]
+  assert.deepStrictEqual([withMark.done, withMark.untranslated.length], [2, 0])
+  const gone = TS.progress(dir, { overrides: { [rel]: text.replace(/İlk paragraf\. \^keep01\n\n/, '') } }).chapters[rel]
+  assert.deepStrictEqual(gone.missing.map(m => m.id), ['keep01'])
+})
+
+test('checks leave out paragraphs marked as is (saved marks)', () => {
+  const orig = original(), dir = path.join(tmp(), 'Book')
+  TS.fromProject(orig, dir, { targetLang: 'en' })
+  const rel = 'manuscript/giris.md'
+  fs.writeFileSync(path.join(dir, rel), read(dir, rel).replace('İlk paragraf.', 'First paragraph.'))
+  const nodeFile = path.join(dir, 'graph', 'nodes', 'c1.json')
+  assert.ok(Store.mentionCounts(dir, ['First paragraph']).counts['First paragraph'])
+  const n = JSON.parse(fs.readFileSync(nodeFile, 'utf8'))
+  n.trMarks = { same: ['keep01'], omit: [] }
+  fs.writeFileSync(nodeFile, JSON.stringify(n))
+  assert.ok(!Store.mentionCounts(dir, ['First paragraph']).counts['First paragraph'])
+})
+
 console.log(passed + ' passed' + (process.exitCode ? ', some FAILED' : ''))

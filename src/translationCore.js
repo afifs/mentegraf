@@ -221,11 +221,16 @@
   }
 
   // The text with its untranslated blocks blanked with spaces: same length, same lines, so that
-  // places found in it (line, column) are places in the text.
-  function maskUntranslated(text, originalText) {
+  // places found in it (line, column) are places in the text. same: roots marked "as is" (their
+  // blocks are blanked too: they are in the Original's language on purpose).
+  function maskUntranslated(text, originalText, same) {
     text = String(text || '')
-    var out = text
-    untranslatedRanges(text, originalText).forEach(function (r) {
+    var out = text, ranges = untranslatedRanges(text, originalText)
+    if (same && same.length) {
+      var set = new Set(same)
+      blocks(text).forEach(function (b) { if (b.ids.some(function (id) { return set.has(rootOf(id)) })) ranges.push({ from: b.from, to: b.to }) })
+    }
+    ranges.forEach(function (r) {
       out = out.slice(0, r.from) + text.slice(r.from, r.to).replace(/[^\r\n]/g, ' ') + out.slice(r.to)
     })
     return out

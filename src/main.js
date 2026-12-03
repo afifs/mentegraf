@@ -479,6 +479,18 @@ ipcMain.handle('text-repeats', (event, opts) => {
   try { return ProjectStore.similarParagraphs(currentDir || null, checkOpts(opts)) } catch (e) { return { clusters: [], error: e.message } }
 })
 
+// How far a translation project is, chapter by chapter (translationStore.progress).
+ipcMain.handle('translation-progress', (event, opts) => {
+  const o = opts && typeof opts === 'object' ? opts : {}
+  if (!currentDir) return { chapters: {} }
+  try {
+    return TranslationStore.progress(currentDir, {
+      overrides: o.overrides && typeof o.overrides === 'object' ? o.overrides : {},
+      marks: o.marks && typeof o.marks === 'object' ? o.marks : {}
+    })
+  } catch (e) { return { chapters: {}, error: e.message } }
+})
+
 ipcMain.handle('fragment-stats', (event, paths) => {
   if (!currentDir) return { counts: {} }
   try { return { counts: ProjectStore.fragmentStats(currentDir, Array.isArray(paths) ? paths.slice(0, 2000) : []) } } catch (e) { return { counts: {} } }

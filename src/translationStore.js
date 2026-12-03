@@ -153,4 +153,38 @@ function fromMarkdown(mdFile, dir, opts) {
   return { chapters: chapters.length, warnings }
 }
 
-module.exports = { fromProject, fromMarkdown, prepare }
+// Line and column (1-based line, 0-based column) of an offset, and the length up to the line end.
+function place(text, from, to) {
+  const before = text.slice(0, from), line = before.split('\n').length
+  const col = from - (before.lastIndexOf('\n') + 1)
+  const end = text.indexOf('\n', from)
+  const lineEnd = end < 0 ? text.length : end
+  return { line, col, len: Math.max(0, Math.min(to, lineEnd) - from) }
+}
+
+// How far every chapter of a translation project is (translationCore.progress), from the texts on
+// disk or the editor's unsaved ones (opts.overrides: { path: text }) and the editor's marks
+// (opts.marks: { path: { same, omit } }; else the saved ones). Returns { chapters: { path:
+// { total, done, untranslated: [{ line, col, len, id }], missing: [{ line, col, len, id }] } } }.
+function progress(dir, opts) {
+  opts = opts || {}
+  const overrides = opts.overrides && typeof opts.overrides === 'object' ? opts.overrides : {}
+  const marks = opts.marks && typeof opts.marks === 'object' ? opts.marks : {}
+  const saved = ProjectStore.translationMarks(dir) || {}
+  const chapters = {}
+  Object.keys(saved).forEach(rel => {
+    let orig = null, text = typeof overrides[rel] === 'string' ? overrides[rel] : null
+    try { orig = fs.readFileSync(path.join(dir, 'original', rel), 'utf8') } catch (e) { return }
+    if (text == null) { try { text = fs.readFileSync(path.join(dir, rel), 'utf8') } catch (e) { text = '' } }
+    text = text.replace(/\r\n/g, '\n')
+    const p = T.progress(text, orig.replace(/\r\n/g, '\n'), marks[rel] || saved[rel] || {})
+    chapters[rel] = {
+      total: p.total, done: p.done,
+      untranslated: p.untranslated.map(u => Object.assign(place(text, u.from, u.to), { id: u.id })),
+      missing: p.missing.map(m => Object.assign(place(text, m.at, m.at), { id: m.id }))
+    }
+  })
+  return { chapters }
+}
+
+module.exports = { fromProject, fromMarkdown, prepare, progress }
