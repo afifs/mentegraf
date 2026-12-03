@@ -134,6 +134,16 @@ const read = rel => TEXTS[rel] != null ? TEXTS[rel] : null
     } finally { srv.close() }
   })
 
+  await test('DOCX: suffixed and several passage IDs are removed (translation projects)', async () => {
+    needPandoc()
+    const dir = tmp(), out = path.join(dir, 'Ceviri.docx')
+    const items = [{ kind: 'node', title: 'Bir', level: 1, text: '# Bir ^h1h1h1\n\nİlk. ^abc123-2\n\nİkinci. ^a1b2c3 ^d4e5f6\n\n- madde ^x9x9x9-3\n\n> alıntı ^q1q1q1\n' }]
+    await C.compileBook({ projectDir: dir, items, title: 'T', format: 'docx', lang: 'en', outFile: out, readText: read })
+    const txt = docxText(out)
+    assert.ok(!/\^[a-z0-9]/.test(txt), txt)
+    assert.ok(txt.includes('İlk.') && txt.includes('İkinci.') && txt.includes('madde') && txt.includes('alıntı'))
+  })
+
   await test('EPUB: whole book with title and chapters', async () => {
     needPandoc(); Exporter.BBT.port = 1
     const out = path.join(tmp(), 'Kitap.epub')
