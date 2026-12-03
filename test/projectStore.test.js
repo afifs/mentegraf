@@ -463,4 +463,33 @@ test('punctuation: long dash in a sentence, spaces, dots, comma with ve / ya da'
   assert.deepStrictEqual(at('conj'), [[11, 4], [11, 38]])
 })
 
+test('translation projects: kind and translation info go to the manifest and come back', () => {
+  const p = Object.assign(sample(), { kind: 'translation', translation: { originalLang: 'tr', targetLang: 'en', originalTitle: 'X' } })
+  const f = Store.toFiles(p)
+  const m = JSON.parse(f.manifest)
+  assert.strictEqual(m.kind, 'translation')
+  assert.deepStrictEqual(m.translation, { originalLang: 'tr', targetLang: 'en', originalTitle: 'X' })
+  const back = Store.fromFiles({ manifestText: f.manifest, edgesText: f.edges, layoutText: f.layout, manuscriptText: f.manuscript, nodeFiles: Object.keys(f.nodes).map(id => ({ name: id + '.json', text: f.nodes[id] })) }).project
+  assert.strictEqual(back.kind, 'translation')
+  assert.deepStrictEqual(back.translation, { originalLang: 'tr', targetLang: 'en', originalTitle: 'X' })
+})
+
+test('ordinary projects: no kind in the manifest, none in memory', () => {
+  const f = Store.toFiles(sample())
+  const m = JSON.parse(f.manifest)
+  assert.ok(!('kind' in m) && !('translation' in m))
+  const back = Store.fromFiles({ manifestText: f.manifest, nodeFiles: [] }).project
+  assert.ok(!back.kind && !back.translation)
+})
+
+test('original/ texts can be read but never written through the text paths', () => {
+  const dir = tmp()
+  fs.mkdirSync(path.join(dir, 'original'))
+  fs.writeFileSync(path.join(dir, 'original', 'a.md'), 'Orijinal ^abc123\n')
+  assert.deepStrictEqual(Store.readFragment(dir, 'original/a.md'), { exists: true, text: 'Orijinal ^abc123\n' })
+  assert.throws(() => Store.writeFragments(dir, [{ path: 'original/a.md', text: 'x' }]), e => e.code === 'bad-path')
+  assert.throws(() => Store.readFragment(dir, 'original/../x.md'), e => e.code === 'bad-path')
+  assert.strictEqual(read(dir, 'original/a.md'), 'Orijinal ^abc123\n')
+})
+
 console.log(passed + ' passed' + (process.exitCode ? ', some FAILED' : ''))

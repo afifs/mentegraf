@@ -159,6 +159,11 @@ function toFiles(project) {
     nodeTypes: cfg.categories || [],
     connectionTypes: cfg.connectionTypes || []
   }
+  // A translation project (translation.js): written only when the project is one.
+  if (p.kind === 'translation') {
+    manifest.kind = 'translation'
+    manifest.translation = p.translation && typeof p.translation === 'object' ? p.translation : {}
+  }
   const classification = normalizeClassification(p.classification)
   const catIds = new Set(classification.categories.map(c => c.id))
   const layout = {}
@@ -235,6 +240,10 @@ function fromFiles({ manifestText, edgesText, layoutText, manuscriptText, catego
       export: m.export && typeof m.export === 'object' ? m.export : {}
     },
     elements: { nodes, edges: edgeData.map(d => ({ data: d })) }
+  }
+  if (m.kind === 'translation') {
+    project.kind = 'translation'
+    project.translation = m.translation && typeof m.translation === 'object' ? m.translation : {}
   }
   let manuscript = null
   if (manuscriptText) {
@@ -411,8 +420,11 @@ function slugify(label) {
 }
 
 // Validate a project-relative text path and return its absolute path.
-function fragmentAbs(dir, rel) {
-  if (typeof rel !== 'string' || !/^(manuscript|notes)\/[^\\:*?"<>|]+\.md$/i.test(rel) || rel.split('/').includes('..')) {
+// opts.original: also accept original/… (the Original texts of a translation project, which
+// are read, never written through the text paths).
+function fragmentAbs(dir, rel, opts) {
+  const folders = opts && opts.original ? /^(manuscript|notes|original)\/[^\\:*?"<>|]+\.md$/i : /^(manuscript|notes)\/[^\\:*?"<>|]+\.md$/i
+  if (typeof rel !== 'string' || !folders.test(rel) || rel.split('/').includes('..')) {
     throw err('bad-path', 'Invalid text path: ' + rel)
   }
   const abs = path.resolve(dir, rel)
@@ -432,7 +444,7 @@ function newFragmentPath(dir, label, type, nodeId, taken) {
 }
 
 function readFragment(dir, rel) {
-  const text = readOrNull(fragmentAbs(dir, rel))
+  const text = readOrNull(fragmentAbs(dir, rel, { original: true }))
   return text == null ? { exists: false } : { exists: true, text }
 }
 
