@@ -44,6 +44,7 @@ function createSpeller() {
         const ize = require('./languages/en-ize.json')
         ize.verbs.forEach(r => loaded[code].add(r + 'ize', r + 'ise'))
         ize.nouns.forEach(r => loaded[code].add(r + 'ization', r + 'isation'))
+        ;(ize.pairs || []).forEach(([z, s]) => loaded[code].add(z, s))      // organizer, organizational…
       }
     } catch (e) { errors[code] = e.message; return null }
     return loaded[code]

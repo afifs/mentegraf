@@ -103,4 +103,22 @@ test('en_titles: Dr, Mr, Mrs, Ms, St without a full stop', () => {
   assert.deepStrictEqual(en('en_titles', 'Dr Smith met Mrs Jones.'), [])
 })
 
+test('en_serial: introductory clauses and short clauses with "and" are not lists', () => {
+  ;['After dinner, we talked and laughed.', 'In the end, intuition and reason agree.', 'As Kahneman notes, fast thinking and slow thinking differ.',
+    'For a moment, nobody spoke or moved.', 'Later that year, Simon and Newell published it.', 'I said, my dear, that you and I agree.']
+    .forEach(l => assert.deepStrictEqual(en('en_serial', l), [], l))
+  ;['I was tired, hungry and cold.', 'Smith, Jones and Brown wrote it.', 'The flag is red, white and blue.']
+    .forEach(l => assert.strictEqual(en('en_serial', l).length, 1, l))
+})
+
+test('en_ize: prise and apprise are always -ise; prize is right in -ise spelling', () => {
+  assert.deepStrictEqual(en('en_ize', 'They prise it open and apprise him of it.'), [])
+  assert.deepStrictEqual(en('en_ize', 'She won the Nobel Prize and other prizes.', { profile: 'own', spelling: 'ise' }), [])
+})
+
+test('en_dash: a spaced em rule is not the British dash', () => {
+  assert.deepStrictEqual(en('en_dash', 'A word — another word.'), [' — '])
+  assert.deepStrictEqual(en('en_dash', 'On 2026-12-03 a word — another.', { profile: 'own', dash: 'em-closed' }), [' — '])
+})
+
 console.log(passed + ' passed' + (process.exitCode ? ', some FAILED' : ''))

@@ -87,4 +87,13 @@ test('British English, -ise spelling: organise is right, organize wrong', () => 
   assert.deepStrictEqual(words.filter((w, i) => gb.check(words)[i]), ['organize'])
 })
 
+test('Oxford spelling: the -ize form of every word the style check flags is a right word', () => {
+  const T = require('../src/languages')
+  const gb = createSpeller()
+  gb.setLanguages(['en-GB-ize'])
+  const words = ['organisational', 'organiser', 'organisers', 'stabiliser', 'colonisers', 'recognisably', 'Americanise', 'organised', 'realisation']
+  const z = words.map(w => w.replace(/is(?=(e|ed|es|ing|er|ers|ation|ational|able|ably)\b)/, 'iz'))
+  assert.deepStrictEqual(z.filter((w, i) => gb.check(z)[i]), [])
+})
+
 console.log(passed + ' passed')

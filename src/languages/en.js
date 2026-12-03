@@ -29,7 +29,7 @@
 
   ize = ize || { verbs: [], nouns: [] }
   var VERBS = new Set(ize.verbs), NOUNS = new Set(ize.nouns)
-  var VERB_END = { e: 1, es: 1, ed: 1, ing: 1, er: 1, ers: 1 }
+  var VERB_END = { e: 1, es: 1, ed: 1, ing: 1, er: 1, ers: 1, able: 1, ably: 1 }
 
   // Quotation marks: an opening mark follows the start of the line, a space, a bracket or a dash.
   // A ’ or ' between letters (it’s, Dickens’s) or before a digit (’90s) is an apostrophe.
@@ -49,7 +49,7 @@
   // -ise / -ize: the roots come from en-ize.json (tools/build-en-ize.js).
   function izeRule(spelling) {
     var letter = spelling === 'ise' ? 'z' : 's'
-    var re = new RegExp('\\b([A-Za-z]+?)i' + letter + '(e|es|ed|ing|er|ers|ation|ations|ational)\\b|\\b(?:analy|paraly|cataly|dialy|electroly|hydroly)z(?:e|es|ed|ing|er|ers)\\b', 'g')
+    var re = new RegExp('\\b([A-Za-z]+?)i' + letter + '(e|es|ed|ing|er|ers|able|ably|ation|ations|ational)\\b|\\b(?:analy|paraly|cataly|dialy|electroly|hydroly)z(?:e|es|ed|ing|er|ers)\\b', 'g')
     return {
       id: 'en_ize',
       re: re,
@@ -61,20 +61,34 @@
     }
   }
 
-  // The serial comma: "A, B and C" (A and B one or two words). Only a hint: a sentence opening
-  // with a word like "However," is not a list.
+  // The serial comma: "A, B and C" with one-word items, written alike (red, white and blue; Smith,
+  // Jones and Brown). Only a hint, and kept narrow: an introductory phrase ("After dinner, we talked
+  // and…", "In the end, intuition and…") is not a list, so the first item may not follow an article,
+  // a preposition or a conjunction, and the second may not be a pronoun or an article.
   var NOT_ITEMS = new Set('however therefore moreover furthermore thus indeed yes no well also then now so first second finally still yet besides instead meanwhile otherwise nevertheless nonetheless consequently hence again oh'.split(' '))
+  var NOT_BEFORE = new Set('a an the this that these those my your his her its our their some any no every each in on at to for from by with of after before as if when while although though because since until unless than about into onto over under through during against between among without within said says notes wrote writes'.split(' '))
+  var NOT_SECOND = new Set('i you he she it we they me him us them nobody somebody someone everyone everybody anyone nothing something everything the a an this that these those my your his her our their'.split(' '))
   var W = "[\\p{L}’'-]+"
+  function capital(w) { return w.charAt(0) !== w.charAt(0).toLowerCase() }
   function serialRule(on) {
-    var re = on ? new RegExp('(?<![\\p{L}’\'-])(' + W + '(?: ' + W + ')?), (' + W + '(?: ' + W + ')?) (?:and|or)(?= )', 'gu')
-      : new RegExp('(?<![\\p{L}’\'-])(' + W + '), ' + W + '(?: ' + W + ')?, (?:and|or)(?= )', 'gu')
-    return { id: 'en_serial', re: re, check: function (m) { return !NOT_ITEMS.has(m[1].split(' ')[0].toLowerCase()) && !/ (?:and|or)$/.test(m[1]) } }
+    var re = on ? new RegExp('(?<![\\p{L}’\'-])(' + W + '), (' + W + ') (?:and|or)(?= )', 'gu')
+      : new RegExp('(?<![\\p{L}’\'-])(' + W + '), (' + W + '), (?:and|or)(?= )', 'gu')
+    return {
+      id: 'en_serial',
+      re: re,
+      check: function (m, line) {
+        var a = m[1], b = m[2], before = (/([\p{L}’'-]+)[^\p{L}]*$/u.exec(line.slice(0, m.index)) || [])[1]
+        if (NOT_ITEMS.has(a.toLowerCase()) || NOT_SECOND.has(b.toLowerCase())) return false
+        if (before && NOT_BEFORE.has(before.toLowerCase())) return false
+        return capital(a) === capital(b)
+      }
+    }
   }
 
   function dashRule(kind) {
     return kind === 'em-closed'
-      ? { id: 'en_dash', re: /(?<=\S) [–-] (?=\S)|(?<!\d)\b\d{1,4}-\d{1,4}\b(?!-)/g }
-      : { id: 'en_dash', re: /(?<=\S)—(?=\S)|(?<=\S) - (?=\S)|(?<![\d-])\b\d{1,4}-\d{1,4}\b(?!-)/g }
+      ? { id: 'en_dash', re: /(?<=\S) [–—-] (?=\S)|(?<![\d-])\b\d{1,4}-\d{1,4}\b(?!-)/g }
+      : { id: 'en_dash', re: /(?<=\S)—(?=\S)|(?<=\S) [—-] (?=\S)|(?<![\d-])\b\d{1,4}-\d{1,4}\b(?!-)/g }
   }
 
   function titleRule(stops) {

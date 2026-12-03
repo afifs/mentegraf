@@ -8,6 +8,7 @@
   "agon",
   "alkal",
   "alphabet",
+  "american",
   "amort",
   "analog",
   "anathemat",
@@ -19,7 +20,6 @@
   "anthropomorph",
   "apolog",
   "apostat",
-  "appr",
   "atom",
   "attitudin",
   "author",
@@ -45,6 +45,7 @@
   "central",
   "channel",
   "character",
+  "christian",
   "circular",
   "civil",
   "collateral",
@@ -102,6 +103,7 @@
   "global",
   "gormand",
   "harmon",
+  "hellen",
   "homogen",
   "hospital",
   "human",
@@ -193,7 +195,6 @@
   "politic",
   "polymer",
   "popular",
-  "pr",
   "pressur",
   "priorit",
   "privat",
@@ -279,6 +280,7 @@
   "acclimat",
   "actual",
   "alphabet",
+  "american",
   "amort",
   "author",
   "bastard",
@@ -335,6 +337,7 @@
   "glamor",
   "global",
   "harmon",
+  "hellen",
   "homogen",
   "hospital",
   "human",
@@ -439,5 +442,275 @@
   "vulcan",
   "vulgar",
   "western"
+ ],
+ "pairs": [
+  [
+   "Americanization",
+   "Americanisation"
+  ],
+  [
+   "Americanize",
+   "Americanise"
+  ],
+  [
+   "Christianize",
+   "Christianise"
+  ],
+  [
+   "Hellenization",
+   "Hellenisation"
+  ],
+  [
+   "Hellenize",
+   "Hellenise"
+  ],
+  [
+   "aggrandizement",
+   "aggrandisement"
+  ],
+  [
+   "agonizing",
+   "agonising"
+  ],
+  [
+   "alphabetizer",
+   "alphabetiser"
+  ],
+  [
+   "atomizer",
+   "atomiser"
+  ],
+  [
+   "authorized",
+   "authorised"
+  ],
+  [
+   "baptized",
+   "baptised"
+  ],
+  [
+   "baptizer",
+   "baptiser"
+  ],
+  [
+   "centralizer",
+   "centraliser"
+  ],
+  [
+   "civilized",
+   "civilised"
+  ],
+  [
+   "colonizer",
+   "coloniser"
+  ],
+  [
+   "criticizer",
+   "criticiser"
+  ],
+  [
+   "deodorizer",
+   "deodoriser"
+  ],
+  [
+   "economizer",
+   "economiser"
+  ],
+  [
+   "energizer",
+   "energiser"
+  ],
+  [
+   "equalizer",
+   "equaliser"
+  ],
+  [
+   "eulogizer",
+   "eulogiser"
+  ],
+  [
+   "fertilized",
+   "fertilised"
+  ],
+  [
+   "fertilizer",
+   "fertiliser"
+  ],
+  [
+   "fraternizer",
+   "fraterniser"
+  ],
+  [
+   "gormandizer",
+   "gormandiser"
+  ],
+  [
+   "harmonizer",
+   "harmoniser"
+  ],
+  [
+   "humanizer",
+   "humaniser"
+  ],
+  [
+   "initialized",
+   "initialised"
+  ],
+  [
+   "liquidizer",
+   "liquidiser"
+  ],
+  [
+   "magnetizable",
+   "magnetisable"
+  ],
+  [
+   "mesmerizer",
+   "mesmeriser"
+  ],
+  [
+   "mobilizations",
+   "mobilisations"
+  ],
+  [
+   "mobilizer",
+   "mobiliser"
+  ],
+  [
+   "modernizer",
+   "moderniser"
+  ],
+  [
+   "moisturizer",
+   "moisturiser"
+  ],
+  [
+   "monopolizer",
+   "monopoliser"
+  ],
+  [
+   "moralizer",
+   "moraliser"
+  ],
+  [
+   "neutralizer",
+   "neutraliser"
+  ],
+  [
+   "organizational",
+   "organisational"
+  ],
+  [
+   "organized",
+   "organised"
+  ],
+  [
+   "organizer",
+   "organiser"
+  ],
+  [
+   "oxidizer",
+   "oxidiser"
+  ],
+  [
+   "parallelized",
+   "parallelised"
+  ],
+  [
+   "pasteurized",
+   "pasteurised"
+  ],
+  [
+   "pasteurizer",
+   "pasteuriser"
+  ],
+  [
+   "patronizer",
+   "patroniser"
+  ],
+  [
+   "patronizing",
+   "patronising"
+  ],
+  [
+   "philosophizer",
+   "philosophiser"
+  ],
+  [
+   "plagiarizer",
+   "plagiariser"
+  ],
+  [
+   "pressurizer",
+   "pressuriser"
+  ],
+  [
+   "proselytizer",
+   "proselytiser"
+  ],
+  [
+   "realized",
+   "realised"
+  ],
+  [
+   "recognizable",
+   "recognisable"
+  ],
+  [
+   "recognizably",
+   "recognisably"
+  ],
+  [
+   "recognized",
+   "recognised"
+  ],
+  [
+   "stabilizer",
+   "stabiliser"
+  ],
+  [
+   "sterilizer",
+   "steriliser"
+  ],
+  [
+   "subsidizer",
+   "subsidiser"
+  ],
+  [
+   "sympathizer",
+   "sympathiser"
+  ],
+  [
+   "tantalizer",
+   "tantaliser"
+  ],
+  [
+   "tantalizing",
+   "tantalising"
+  ],
+  [
+   "temporizer",
+   "temporiser"
+  ],
+  [
+   "tenderizer",
+   "tenderiser"
+  ],
+  [
+   "vaporizer",
+   "vaporiser"
+  ],
+  [
+   "visualizer",
+   "visualiser"
+  ],
+  [
+   "vulgarizer",
+   "vulgariser"
+  ],
+  [
+   "womanizer",
+   "womaniser"
+  ]
  ]
 }
