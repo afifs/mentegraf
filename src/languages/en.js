@@ -94,6 +94,20 @@
     defaultProfile: 'oxford',
     style: style,
     rules: rules,
-    spellCodes: function (st) { return [st && st.spelling === 'ise' ? 'en-GB' : 'en-GB-ize'] }
+    spellCodes: function (st) { return [st && st.spelling === 'ise' ? 'en-GB' : 'en-GB-ize'] },
+    // words British writers easily confuse, all of them real words (the spell check cannot help)
+    suspiciousDefault: [
+      'affect | effect — affect: verb (to influence); effect: noun (a result), verb (to bring about)',
+      'principal | principle — principal: main, head; principle: a rule, a belief',
+      'complement* | compliment* — complement: completes; compliment: praise',
+      'discreet | discrete — discreet: careful, tactful; discrete: separate',
+      'stationary | stationery — stationary: not moving; stationery: paper and pens',
+      'practice | practise* — British: practice (noun), practise (verb)',
+      'licence | license* — British: licence (noun), license (verb)',
+      'dependant* | dependent — dependant: a person (noun); dependent: relying on (adjective)',
+      'elicit | illicit — elicit: to draw out; illicit: not allowed',
+      'lose | loose — lose: to fail to keep; loose: not tight',
+      ''
+    ].join('\n')
   }
 })

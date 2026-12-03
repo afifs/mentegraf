@@ -181,8 +181,10 @@ var Audit = (function () {
     })
 
     // spelling variants and repeated paragraphs, over the chapters
+    // the book's language (Settings → document language), not the menus'
+    var bookLang = window.Spell && Spell.language ? Spell.language() : (window.curLang || 'tr')
     if (chs.length && api() && api().textVariants) {
-      var sv = await api().textVariants({ only: only, overrides: ov2 })
+      var sv = await api().textVariants({ only: only, overrides: ov2, lang: bookLang })
       if (my !== seq) return items
       ;((sv && sv.groups) || []).forEach(function (g) {
         var first = g.hits[0] && byPath[g.hits[0].path]
@@ -200,7 +202,6 @@ var Audit = (function () {
     }
     // Punctuation and style, by the rules of the book's language (languages/): TDK for Turkish,
     // the English style profile for English. The book's language, not the menus'.
-    var bookLang = window.Spell && Spell.language ? Spell.language() : (window.curLang || 'tr')
     if (chs.length && api() && api().textPunctuation) {
       var style = window.Languages ? Languages.styleFor(bookLang, (window.projectSettings || {}).style) : {}
       var pu = await api().textPunctuation({ only: only, overrides: ov2, lang: bookLang, style: style })

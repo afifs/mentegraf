@@ -107,6 +107,10 @@ const SUSPICIOUS_DEFAULT = [
 ].join('\n')
 
 const lowerTr = s => s.toLocaleLowerCase('tr')
+const Languages = require('./languages')
+
+// The starting list of a language: the module's own (English), else the Turkish one above.
+function defaultFor(lang) { return Languages.get(lang || 'tr').suspiciousDefault || SUSPICIOUS_DEFAULT }
 
 // Text -> [{ key, forms: [{ form, prefix }], note }]
 function parseSuspicious(text) {
@@ -130,16 +134,24 @@ function parseSuspicious(text) {
 
 function suspiciousPath(dir) { return path.join(dir, '.mentegraf', SUSPICIOUS_FILE) }
 
-// The project's list. A project without one gets the starting list written into its folder
-// (so it can be edited and travels with the book); a project not yet saved uses it unwritten.
-function readSuspicious(dir) {
-  if (!dir) return parseSuspicious(SUSPICIOUS_DEFAULT)
+// The project's list. A project without one gets the starting list of the book's language (lang)
+// written into its folder (so it can be edited and travels with the book); a project not yet
+// saved uses it unwritten. A book in another language than Turkish that still holds the Turkish
+// starting list, never edited, gets its own language's list instead; an edited list is kept.
+function readSuspicious(dir, lang) {
+  const start = defaultFor(lang)
+  if (!dir) return parseSuspicious(start)
   const file = suspiciousPath(dir)
-  try { return parseSuspicious(fs.readFileSync(file, 'utf8')) } catch (e) { /* missing */ }
+  let text = null
+  try { text = fs.readFileSync(file, 'utf8') } catch (e) { /* missing */ }
+  if (text != null && start !== SUSPICIOUS_DEFAULT && text === SUSPICIOUS_HEADER + SUSPICIOUS_DEFAULT) {
+    try { fs.writeFileSync(file, SUSPICIOUS_HEADER + start, 'utf8'); text = SUSPICIOUS_HEADER + start } catch (e) { return parseSuspicious(start) }
+  }
+  if (text != null) return parseSuspicious(text)
   try {
-    if (fs.existsSync(dir)) { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, SUSPICIOUS_HEADER + SUSPICIOUS_DEFAULT, { encoding: 'utf8', flag: 'wx' }) }
+    if (fs.existsSync(dir)) { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, SUSPICIOUS_HEADER + start, { encoding: 'utf8', flag: 'wx' }) }
   } catch (e) { /* written meanwhile, or read-only: use the starting list */ }
-  try { return parseSuspicious(fs.readFileSync(file, 'utf8')) } catch (e) { return parseSuspicious(SUSPICIOUS_DEFAULT) }
+  try { return parseSuspicious(fs.readFileSync(file, 'utf8')) } catch (e) { return parseSuspicious(start) }
 }
 
 module.exports = { FILES, clean, parse, read, add, projectWords, copy, filePath, parseSuspicious, readSuspicious, suspiciousPath, SUSPICIOUS_DEFAULT }

@@ -98,4 +98,32 @@ test('Save As takes the list along', () => {
   assert.strictEqual(fs.readFileSync(Dict.suspiciousPath(b), 'utf8'), 'resmi | resmî\n')
 })
 
+
+test('an English book starts with an English list', () => {
+  const dir = tmp()
+  const list = Dict.readSuspicious(dir, 'en')
+  assert.ok(list.some(g => g.forms.map(f => f.form).join('|') === 'affect|effect'), JSON.stringify(list.map(g => g.key)))
+  assert.ok(fs.readFileSync(Dict.suspiciousPath(dir), 'utf8').includes('affect | effect'))
+})
+
+test('an English book still holding the untouched Turkish list gets the English one; an edited list is kept', () => {
+  const dir = tmp()
+  Dict.readSuspicious(dir, 'tr')
+  const turkish = fs.readFileSync(Dict.suspiciousPath(dir), 'utf8')
+  assert.ok(Dict.readSuspicious(dir, 'en').some(g => g.key.includes('affect')))
+  const edited = tmp()
+  Dict.readSuspicious(edited, 'tr')
+  fs.appendFileSync(Dict.suspiciousPath(edited), 'teori | kuram\n')
+  const before = fs.readFileSync(Dict.suspiciousPath(edited), 'utf8')
+  assert.ok(!Dict.readSuspicious(edited, 'en').some(g => g.key.includes('affect')))
+  assert.strictEqual(fs.readFileSync(Dict.suspiciousPath(edited), 'utf8'), before)
+  assert.ok(turkish.includes('kar | kâr'))
+})
+
+test('the spelling check reads the list of the book\'s language', () => {
+  const dir = tmp()
+  const g = Store.spellingVariants(dir, { lang: 'en', overrides: { 'manuscript/a.md': 'It will affect us; the effect is clear.\n' } }).groups.filter(x => x.kind === 'suspicious')
+  assert.strictEqual(g.length, 1)
+})
+
 console.log(passed + ' passed')

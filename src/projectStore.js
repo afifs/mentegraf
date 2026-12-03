@@ -719,7 +719,7 @@ function cached(name, dir, opts, fn, extra) {
 // Returns { groups: [{ key, kind, forms: [{ form, n }] (most used first), hits: [{ path, line, col, len, form }] }] }.
 // hits lists where the less used forms are (up to 100), so they can be visited one by one.
 function spellingVariants(dir, opts) {
-  const list = Dictionary.readSuspicious(dir)
+  const list = Dictionary.readSuspicious(dir, (opts || {}).lang)
   return cached('spelling', dir, opts, () => spellingVariantsNow(dir, opts, list), JSON.stringify(list))
 }
 // Suspicious words (.mentegraf/suspicious.txt, see dictionary.js): every place where a form of
