@@ -70,8 +70,10 @@ function addStarterNode(){if(cy.nodes().length)return;var c=catById('book')||cat
 function resetForNewProject(){projectKind='';translationInfo=null;if(window.Translation)Translation.apply('',null);initConfig();exportSettings={};projectSettings={};settingsLoaded();Binder.load(null);nodeSizingOn=true;NodeSizing.enable(cy);multiClear();clrSel();Writer.reset();cy.elements().remove();cy.style().update();buildTF();rebuildETS();addStarterNode();cy.fit(null,100);uStats();resetHistory();setDirty(false)}
 function resetHistory(){undoStack=[JSON.stringify(getProject())];redoStack=[];updateUB()}
 function snapshot(){var s=JSON.stringify(getProject());if(undoStack.length>0&&undoStack[undoStack.length-1]===s)return;undoStack.push(s);setDirty(true);if(undoStack.length>maxUndo)undoStack.shift();redoStack=[];updateUB()}
-function undo(){if(undoStack.length<2)return;redoStack.push(undoStack.pop());loadProject(JSON.parse(undoStack[undoStack.length-1]),true);setDirty(true);updateUB()}
-function redo(){if(!redoStack.length)return;var s=redoStack.pop();undoStack.push(s);loadProject(JSON.parse(s),true);setDirty(true);updateUB()}
+// (a translation project's paragraph marks live on chapter nodes: show the restored ones)
+function afterHistory(){if(window.Translation&&Translation.active())Translation.marksChanged()}
+function undo(){if(undoStack.length<2)return;redoStack.push(undoStack.pop());loadProject(JSON.parse(undoStack[undoStack.length-1]),true);setDirty(true);updateUB();afterHistory()}
+function redo(){if(!redoStack.length)return;var s=redoStack.pop();undoStack.push(s);loadProject(JSON.parse(s),true);setDirty(true);updateUB();afterHistory()}
 function updateUB(){document.getElementById('b_undo').classList.toggle('disabled',undoStack.length<2);document.getElementById('b_redo').classList.toggle('disabled',!redoStack.length)}
 // Auto-save: every minute and when the window loses focus, if something changed and the
 // project already has a folder. Waits while the author is typing. Can be turned off (File menu).

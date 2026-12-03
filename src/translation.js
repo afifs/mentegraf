@@ -258,8 +258,17 @@ var Translation = (function () {
     var r = await window.mentegraf.translationProgress({ overrides: overrides, marks: marks })
     progressAll = (r && r.chapters) || {}
     if (window.Binder && Binder.render) Binder.render()
-    if (window.Work) { if (Work.schedule) Work.schedule(); else if (Work.refresh) Work.refresh() }
+    // only the translation items of the work queue: the other checks keep their own schedule
+    if (window.Audit && Audit.refreshTrans) Audit.refreshTrans()
   }
+  // Show the Original paragraph of `root` (a missing one, from the work queue), ready to bring back.
+  function showOriginal(root) {
+    if (!on || !root) return
+    pairRoot = root
+    refreshPanes()
+    reveal(Writer.viewFor(originalPath(Writer.mainPath() || '')), root)
+  }
+
   function percent(done, total) { return total ? Math.floor(done * 100 / total) + '%' : '' }
   function percentFor(path) { var p = progressAll[path]; return p ? percent(p.done, p.total) : '' }
   function totalLabel() {
@@ -414,9 +423,10 @@ var Translation = (function () {
     var hit = untranslatedCache.get(state.doc)
     var mk = JSON.stringify(marksOf(path))
     if (hit && hit.orig === orig && hit.marks === mk) return hit.ranges
-    // not yet translated, and kept "as is" (in the Original's language on purpose)
-    var st = TC.progress(state.doc.toString(), orig, marksOf(path)), same = new Set(st.same)
-    var ranges = st.untranslated.map(function (u) { return { from: u.from, to: u.to } })
+    // not yet translated (headings too), and kept "as is" (in the Original's language on purpose):
+    // the same blocks the work-queue checks leave out (translationCore.maskUntranslated)
+    var same = new Set(marksOf(path).same)
+    var ranges = TC.untranslatedRanges(state.doc.toString(), orig)
     blocksOf(state).forEach(function (b) { if (b.ids.some(function (id) { return same.has(TC.rootOf(id)) })) ranges.push({ from: b.from, to: b.to }) })
     untranslatedCache.set(state.doc, { orig: orig, marks: mk, ranges: ranges })
     return ranges
@@ -425,6 +435,6 @@ var Translation = (function () {
   if (window.Writer && window.CM && TC) { Writer.addExtension(extension()); Writer.setSpellSkip(untranslated) }
 
   return { apply: apply, active: active, info: function () { return info }, originalPath: originalPath,
-    toggleSame: toggleSame, omit: omit, restore: restore, marksOf: marksOf,
+    toggleSame: toggleSame, omit: omit, restore: restore, marksOf: marksOf, marksChanged: marksChanged, showOriginal: showOriginal,
     percentFor: percentFor, totalLabel: totalLabel, progress: function () { return progressAll }, refreshProgress: scheduleProgress }
 })()

@@ -137,6 +137,14 @@ test('a translation project is written in the Translation\'s language, whatever 
 const ORIG = 'Bir. ^aaaa01\n\nİki. ^bbbb02\n\nÜç. ^cccc03\n'
 function chapterWith(doc, pos) { chapter._d = { fragment: 'manuscript/a.md' }; originals['original/manuscript/a.md'] = ORIG; return editor(doc, pos) }
 
+test('spelling leaves out untranslated headings too', () => {
+  chapterWith('# Başlık ^hhhh01\n\nOne. ^aaaa01\n', 0)
+  originals['original/manuscript/a.md'] = '# Başlık ^hhhh01\n\nBir. ^aaaa01\n'
+  const doc = '# Başlık ^hhhh01\n\nOne. ^aaaa01\n'
+  const r = spellSkip(EditorState.create({ doc }), 'manuscript/a.md')
+  assert.deepStrictEqual(r.map(x => doc.slice(x.from, x.to)), ['# Başlık ^hhhh01'])
+})
+
 test('as is: the paragraph at the cursor is marked, and unmarked when pressed again', () => {
   chapterWith('Bir. ^aaaa01\n\nTwo. ^bbbb02\n', 0)
   ctx.Translation.toggleSame()

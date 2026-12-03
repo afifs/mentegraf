@@ -214,24 +214,7 @@ var Audit = (function () {
           text: L('au_punct_' + r.rule).replace('%n', r.hits.length), done: keyOk(key) })
       })
     }
-    // a translation project: chapters with paragraphs not yet translated, or lost (translation.js)
-    if (chs.length && window.Translation && Translation.active()) {
-      var prog = Translation.progress()
-      chs.forEach(function (ch) {
-        var p = prog[ch.path]
-        if (!p) return
-        if (p.untranslated.length) {
-          var ku = 'tr:u:' + ch.path
-          out.push({ sub: 'trans', key: ku, node: ch.node, group: ch.node, hits: p.untranslated.map(function (h) { return { path: ch.path, line: h.line, col: h.col, len: h.len } }),
-            text: L('au_trans_untranslated').replace('%n', p.untranslated.length), done: keyOk(ku) })
-        }
-        if (p.missing.length) {
-          var km = 'tr:m:' + ch.path
-          out.push({ sub: 'trans', key: km, node: ch.node, group: ch.node, hits: p.missing.map(function (h) { return { path: ch.path, line: h.line, col: h.col, len: 0 } }),
-            text: L('au_trans_missing').replace('%n', p.missing.length), done: keyOk(km) })
-        }
-      })
-    }
+    if (chs.length) out.push.apply(out, transItems(chs))
     if (chs.length && api() && api().textRepeats) {
       var rp = await api().textRepeats({ only: only, overrides: ov2 })
       if (my !== seq) return items
@@ -250,6 +233,35 @@ var Audit = (function () {
 
     items = out
     return items
+  }
+
+  // A translation project: chapters with paragraphs not yet translated, or lost (translation.js).
+  function transItems(chs) {
+    var out = []
+    if (!window.Translation || !Translation.active()) return out
+    var prog = Translation.progress()
+    chs.forEach(function (ch) {
+      var p = prog[ch.path]
+      if (!p) return
+      if (p.untranslated.length) {
+        var ku = 'tr:u:' + ch.path
+        out.push({ sub: 'trans', key: ku, node: ch.node, group: ch.node, hits: p.untranslated.map(function (h) { return { path: ch.path, line: h.line, col: h.col, len: h.len } }),
+          text: L('au_trans_untranslated').replace('%n', p.untranslated.length), done: keyOk(ku) })
+      }
+      if (p.missing.length) {
+        var km = 'tr:m:' + ch.path
+        out.push({ sub: 'trans', key: km, node: ch.node, group: ch.node, hits: p.missing.map(function (h) { return { path: ch.path, line: h.line, col: h.col, len: 0, id: h.id } }),
+          text: L('au_trans_missing').replace('%n', p.missing.length), done: keyOk(km) })
+      }
+    })
+    return out
+  }
+
+  // Progress changed (translation.js): renew only the translation items, not the other checks.
+  function refreshTrans() {
+    if (!items) return
+    items = items.filter(function (it) { return it.sub !== 'trans' }).concat(transItems(chapters()))
+    if (window.Work && Work.render) Work.render()
   }
 
   // Open the earlier chapter at the first place the word occurs.
@@ -273,6 +285,8 @@ var Audit = (function () {
       await Writer.openForNode(ch.node, { focus: true })
       Writer.reveal(h.line, h.col, h.len)
       if (it.hits.length > 1 && window.Writer && Writer.flash) Writer.flash(L('au_where').replace('%i', (pos % it.hits.length) + 1).replace('%n', it.hits.length))
+      // a lost paragraph of a translation: show it in the Original, ready to bring back
+      if (h.id && window.Translation) setTimeout(function () { Translation.showOriginal(h.id) }, 200)
       return true
     }
     if (it.sub === 'marks') {
@@ -288,5 +302,5 @@ var Audit = (function () {
     return true
   }
 
-  return { compute: compute, items: function () { return items }, dismiss: dismiss, dismissItem: dismissItem, open: open, isOk: isOk, _chapters: chapters }
+  return { compute: compute, refreshTrans: refreshTrans, items: function () { return items }, dismiss: dismiss, dismissItem: dismissItem, open: open, isOk: isOk, _chapters: chapters }
 })()
