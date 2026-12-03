@@ -22,7 +22,8 @@ var Spell = (function () {
   function apply() {
     var on = enabled(), lang = language()
     if (window.Writer && Writer.setSpellcheck) Writer.setSpellcheck(on, lang)
-    if (api() && api().spellcheckConfig) api().spellcheckConfig({ enabled: on, lang: lang })
+    // the style of an English book decides between the -ize (Oxford) and -ise British dictionaries
+    if (api() && api().spellcheckConfig) api().spellcheckConfig({ enabled: on, lang: lang, style: settings().style || {} })
   }
 
   function toggle() {

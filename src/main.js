@@ -796,11 +796,11 @@ function buildMenu() {
 // from Google. The renderer (spell.js) says whether checking is on and which language the book
 // is in; a Turkish book is checked in Turkish and US English together. The project's word
 // lists (dictionary.js) are sent to the editor, which never marks those words.
-let spell = { enabled: true, lang: 'tr' }
+let spell = { enabled: true, lang: 'tr', style: {} }
 let loadedWords = []          // the open project's words (dictionary.txt + ignore.txt)
 let wordsDir = null           // the project they came from
 
-const SPELL_CODES = { tr: ['tr', 'en-US'], en: ['en-US'] }
+const Languages = require('./languages')
 let speller = null            // the utility process
 let spellerState = { languages: [], ms: null, status: null, error: null, started: null }
 let spellerLangs = null       // languages last asked for
@@ -863,7 +863,8 @@ function applySpell() {
   // Chromium's own checker stays off (see above)
   try { session.defaultSession.setSpellCheckerEnabled(false) } catch (e) { /* older Electron */ }
   if (!spell.enabled) return
-  const codes = SPELL_CODES[spell.lang] || SPELL_CODES.tr
+  // the dictionaries come from the module of the book's language (English: British, -ize or -ise)
+  const codes = Languages.get(spell.lang).spellCodes(Languages.styleFor(spell.lang, spell.style))
   if (spellerLangs && spellerLangs.join() === codes.join() && speller) return
   spellerLangs = codes
   const p = startSpeller()
@@ -872,7 +873,7 @@ function applySpell() {
 
 ipcMain.on('spellcheck-config', (event, cfg) => {
   const c = cfg && typeof cfg === 'object' ? cfg : {}
-  const next = { enabled: c.enabled !== false, lang: c.lang === 'en' ? 'en' : 'tr' }
+  const next = { enabled: c.enabled !== false, lang: c.lang === 'en' ? 'en' : 'tr', style: c.style && typeof c.style === 'object' ? c.style : {} }
   const menuChanged = next.enabled !== spell.enabled
   spell = next
   applySpell()

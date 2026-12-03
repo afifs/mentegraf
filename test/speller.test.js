@@ -71,4 +71,20 @@ test('no languages, or unknown ones: nothing is marked', () => {
   assert.deepStrictEqual(none.check(['kelme']), [false])
 })
 
+
+test('British English, Oxford spelling (-ize): organize and analyse are right, color and analyze wrong', () => {
+  const gb = createSpeller()
+  assert.deepStrictEqual(gb.setLanguages(['en-GB-ize']), ['en-GB-ize'])
+  const words = ['organize', 'organized', 'organizing', 'organization', 'realize', 'analyse', 'colour', 'organise', 'color', 'analyze']
+  const wrong = words.filter((w, i) => gb.check(words)[i])
+  assert.deepStrictEqual(wrong, ['color', 'analyze'])
+})
+
+test('British English, -ise spelling: organise is right, organize wrong', () => {
+  const gb = createSpeller()
+  assert.deepStrictEqual(gb.setLanguages(['en-GB']), ['en-GB'])
+  const words = ['organise', 'organisation', 'colour', 'organize']
+  assert.deepStrictEqual(words.filter((w, i) => gb.check(words)[i]), ['organize'])
+})
+
 console.log(passed + ' passed')

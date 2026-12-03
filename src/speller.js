@@ -3,7 +3,10 @@
 // Chromium's own checker cannot be asked about a word on Windows (webFrame.isWordMisspelled is
 // always false there), and it needs its dictionaries from Google's servers. So the words are
 // checked here instead, with nspell (a Hunspell reader in JavaScript) and the dictionaries in
-// node_modules: dictionary-tr (Turkish, MIT) and dictionary-en (US English, MIT AND BSD).
+// node_modules: dictionary-tr (Turkish, MIT), dictionary-en (US English, MIT AND BSD) and
+// dictionary-en-gb (British English with -ise, SCOWL en_GB-ise, MIT AND BSD). Oxford spelling
+// (en-GB-ize) is the British dictionary with the -ize forms of its -ise verbs and nouns added
+// (languages/en-ize.json): organize and organise both pass, the style check prefers one.
 // The same results on every system, and no internet needed.
 //
 // Loading the Turkish dictionary takes a second or two and some 200 MB, so it runs in a
@@ -13,7 +16,7 @@ const fs = require('fs')
 const path = require('path')
 
 // Spell checker language code -> npm package holding index.aff / index.dic
-const PACKAGES = { tr: 'dictionary-tr', 'en-US': 'dictionary-en' }
+const PACKAGES = { tr: 'dictionary-tr', 'en-US': 'dictionary-en', 'en-GB': 'dictionary-en-gb', 'en-GB-ize': 'dictionary-en-gb' }
 
 // The package folder, wherever node_modules is (also inside app.asar).
 function packageDir(name) {
@@ -37,6 +40,11 @@ function createSpeller() {
     if (!dir) { errors[code] = 'no dictionary for ' + code; return null }
     try {
       loaded[code] = nspell(fs.readFileSync(path.join(dir, 'index.aff')), fs.readFileSync(path.join(dir, 'index.dic')))
+      if (code === 'en-GB-ize') {
+        const ize = require('./languages/en-ize.json')
+        ize.verbs.forEach(r => loaded[code].add(r + 'ize', r + 'ise'))
+        ize.nouns.forEach(r => loaded[code].add(r + 'ization', r + 'isation'))
+      }
     } catch (e) { errors[code] = e.message; return null }
     return loaded[code]
   }
