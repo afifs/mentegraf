@@ -491,5 +491,16 @@
   "au_punct_en_ize": "-ise / -ize spelling against the style (Oxford: organize, analyse): %n places",
   "au_punct_en_serial": "Serial comma possibly missing (red, white, and blue): %n places",
   "au_punct_en_dash": "Dash against the style (spaced en rule – as a dash; 1990–1995 in ranges): %n places",
-  "au_punct_en_titles": "Full stop after a title (British style: Dr, Mr, Mrs): %n places"
+  "au_punct_en_titles": "Full stop after a title (British style: Dr, Mr, Mrs): %n places",
+  "cfgStyle": "English style",
+  "cfgStyleOwn": "My own rules",
+  "cfgQuotes": "Quotation marks",
+  "cfgQuotesSingle": "Single ‘ ’ (double “ ” inside)",
+  "cfgQuotesDouble": "Double “ ” (single ‘ ’ inside)",
+  "cfgSpelling": "Spelling",
+  "cfgDash": "Dash",
+  "cfgDashEn": "Spaced en rule ( – )",
+  "cfgDashEm": "Closed em rule (—)",
+  "cfgSerial": "Serial comma",
+  "cfgTitleStops": "Full stop after titles (Dr.)"
 }

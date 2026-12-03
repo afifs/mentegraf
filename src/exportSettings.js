@@ -50,9 +50,25 @@ var ExportSettings = (function () {
     return out
   }
 
+  // The style of an English book (languages/en.js): a profile (Oxford, MHRA) or the author's own
+  // choices. Stored in the project's settings (settings.style), shown only for English books.
+  var STYLE_FIELDS = { quotes: 'cfgQuotes', spelling: 'cfgSpelling', dash: 'cfgDash', serialComma: 'cfgSerial', titleStops: 'cfgTitleStops' }
+  function showStyle(st) {
+    $('cfgStyle').value = st.profile
+    Object.keys(STYLE_FIELDS).forEach(function (k) { var el = $(STYLE_FIELDS[k]); if (el.type === 'checkbox') el.checked = !!st[k]; else el.value = st[k] })
+  }
+  function styleShown() {
+    var out = { profile: $('cfgStyle').value }
+    Object.keys(STYLE_FIELDS).forEach(function (k) { var el = $(STYLE_FIELDS[k]); out[k] = el.type === 'checkbox' ? el.checked : el.value })
+    return out
+  }
+  function toggleStyle() { $('cfgStyleBox').style.display = $('cfgLang').value === 'en' ? '' : 'none' }
+
   async function open() {
     var s = stored()
     $('cfgLang').value = s.language || (window.curLang === 'en' ? 'en' : 'tr')
+    if (window.Languages) showStyle(Languages.styleFor('en', (window.projectSettings || {}).style))
+    toggleStyle()
     var ls = lists()
     Object.keys(LIST_BOXES).forEach(function (k) { var b = $(LIST_BOXES[k]); if (b) b.checked = ls[k] })
     var csl = $('cfgCsl'), docx = $('cfgDocx')
@@ -104,6 +120,7 @@ var ExportSettings = (function () {
       } catch (e) { alert(L('cfgImportError') + '\n\n' + e.message) }
     }
     window.exportSettings = s
+    if (s.language === 'en' && window.projectSettings) projectSettings.style = styleShown()
     if (window.Spell) Spell.apply()          // the book's language decides the spelling dictionary
   }
 
@@ -113,6 +130,10 @@ var ExportSettings = (function () {
     csl._bound = true
     csl.addEventListener('change', function () { onChange(csl, 'csl') })
     docx.addEventListener('change', function () { onChange(docx, 'docx') })
+    $('cfgLang').addEventListener('change', toggleStyle)
+    // a profile fills in its choices; changing a choice makes the style the author's own
+    $('cfgStyle').addEventListener('change', function () { if (window.Languages && $('cfgStyle').value !== 'own') showStyle(Languages.styleFor('en', { profile: $('cfgStyle').value })) })
+    Object.keys(STYLE_FIELDS).forEach(function (k) { $(STYLE_FIELDS[k]).addEventListener('change', function () { $('cfgStyle').value = 'own' }) })
   }
 
   return { open: open, save: save, bind: bind, lists: lists }

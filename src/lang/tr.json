@@ -491,5 +491,16 @@
   "au_punct_en_ize": "-ise / -ize yazımı stile uymuyor (Oxford: organize, analyse): %n yer",
   "au_punct_en_serial": "Seri virgül eksik olabilir (red, white, and blue): %n yer",
   "au_punct_en_dash": "Çizgi stile uymuyor (ara söz: boşluklu kısa çizgi –; aralık: 1990–1995): %n yer",
-  "au_punct_en_titles": "Unvan kısaltmasında nokta (İngiliz yazımı: Dr, Mr, Mrs): %n yer"
+  "au_punct_en_titles": "Unvan kısaltmasında nokta (İngiliz yazımı: Dr, Mr, Mrs): %n yer",
+  "cfgStyle": "İngilizce stil",
+  "cfgStyleOwn": "Kendi kuralım",
+  "cfgQuotes": "Tırnak",
+  "cfgQuotesSingle": "Tek ‘ ’ (içte çift “ ”)",
+  "cfgQuotesDouble": "Çift “ ” (içte tek ‘ ’)",
+  "cfgSpelling": "Yazım",
+  "cfgDash": "Ara söz çizgisi",
+  "cfgDashEn": "Boşluklu kısa çizgi ( – )",
+  "cfgDashEm": "Bitişik uzun çizgi (—)",
+  "cfgSerial": "Seri virgül",
+  "cfgTitleStops": "Unvanlarda nokta (Dr.)"
 }
