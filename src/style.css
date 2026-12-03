@@ -502,3 +502,4 @@ body.translation #main.writing #writer{width:100%}
 .wpane-ro{border-left:none;border-right:2px solid var(--border)}
 .wpane-ro .wpane-tb,.wpane-ro .wbtns button:first-child{display:none}
 .wpane-ro .cm-content{cursor:default}
+.cm-line.tr-pair{background:rgba(127,127,127,.09);box-shadow:inset 3px 0 0 var(--accent)}
