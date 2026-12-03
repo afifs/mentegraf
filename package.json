@@ -15,7 +15,7 @@
     "build:linux": "electron-builder --linux",
     "build": "electron-builder",
     "build:cm": "node tools/build-codemirror.mjs",
-    "test": "node test/projectStore.test.js && node test/exporter.test.js && node test/styles.test.js && node test/compiler.test.js && node test/search.test.js && node test/dictionary.test.js && node test/speller.test.js && node test/suspicious.test.js && node test/replace.test.js && node test/indexer.test.js && node test/templates.test.js && node test/projectTemplates.test.js"
+    "test": "node test/projectStore.test.js && node test/exporter.test.js && node test/styles.test.js && node test/compiler.test.js && node test/search.test.js && node test/dictionary.test.js && node test/speller.test.js && node test/suspicious.test.js && node test/replace.test.js && node test/indexer.test.js && node test/templates.test.js && node test/projectTemplates.test.js && node test/translationCore.test.js"
   },
   "dependencies": {
     "dictionary-en": "4.0.0",

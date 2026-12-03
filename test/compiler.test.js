@@ -101,6 +101,15 @@ const read = rel => TEXTS[rel] != null ? TEXTS[rel] : null
     assert.ok(!md.includes('^aaaaaa'))
   })
 
+  await test('Markdown: suffixed and several passage IDs are removed (translation projects)', async () => {
+    const out = path.join(tmp(), 'Ceviri.md')
+    const items = [{ kind: 'node', title: 'Bir', level: 1, text: '# Bir ^h1h1h1\n\nİlk. ^abc123-2\n\nİkinci. ^a1b2c3 ^d4e5f6\n\n- madde ^x9x9x9-3\n' }]
+    await C.compileBook({ projectDir: tmp(), items, title: 'T', format: 'md', lang: 'en', outFile: out, readText: read })
+    const md = fs.readFileSync(out, 'utf8')
+    assert.ok(!/\^[a-z0-9]/.test(md.replace(/^---[\s\S]*?---/, '')), md)
+    assert.ok(md.includes('İlk.\n') && md.includes('İkinci.\n') && md.includes('# Bir\n'))
+  })
+
   let srv
   const zotero = () => new Promise(res => {
     srv = http.createServer((q, r) => { let b = ''; q.on('data', c => { b += c }); q.on('end', () => r.end(JSON.stringify({ jsonrpc: '2.0', result: JSON.stringify([{ id: 'wiener1948', type: 'book', title: 'Cybernetics', author: [{ family: 'Wiener', given: 'Norbert' }], issued: { 'date-parts': [[1948]] } }]) }))) })

@@ -11,11 +11,10 @@ const BBT = { host: '127.0.0.1', port: 23119 }
 
 // Pandoc Lua filter: remove Mentegraf passage IDs (" ^abc123" at the end of a block).
 const PASSAGE_ID_FILTER = [
-  '-- Mentegraf: remove passage IDs (" ^abc123" at the end of a block) on export.',
+  '-- Mentegraf: remove passage IDs (" ^abc123", " ^abc123-2", " ^abc123 ^def456") at the end of a block on export.',
   'local function strip(block)',
   '  local c = block.content',
-  '  local last = c[#c]',
-  "  if last and last.t == 'Str' and last.text:match('^%^[a-z0-9]+$') then",
+  "  while c[#c] and c[#c].t == 'Str' and c[#c].text:match('^%^[a-z0-9]+%-?%d*$') do",
   '    table.remove(c)',
   "    while c[#c] and (c[#c].t == 'Space' or c[#c].t == 'SoftBreak') do table.remove(c) end",
   '  end',

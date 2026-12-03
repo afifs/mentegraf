@@ -65,7 +65,8 @@ function assemble(items, readText) {
   return { markdown: parts.join('\n\n') + '\n', warnings, chapters }
 }
 
-const PASSAGE_ID_LINE_END = /[ \t]\^[a-z0-9]{4,12}[ \t]*$/gm
+// One or more ids: " ^abc123", " ^abc123-2" (a split translation paragraph), " ^abc123 ^def456" (merged).
+const PASSAGE_ID_LINE_END = /(?:[ \t]\^[a-z0-9]{4,12}(?:-\d+)?)+[ \t]*$/gm
 
 // Compile the book. format: 'docx' | 'epub' | 'md'. Returns { out, warnings }.
 //   pictures: ids of figures that are pictures (Resim); lists: which lists and indexes a Word book gets
