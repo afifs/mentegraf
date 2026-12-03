@@ -133,4 +133,47 @@ test('untranslatedRanges: the blocks still the same as their Original', () => {
   assert.deepStrictEqual(r.map(x => tr.slice(x.from, x.to)), ['Aynı. ^abc123'])
 })
 
+// ───────── part 2: progress, as is, omitted ─────────
+const ORIG = '# Başlık ^hhhh01\n\nBir. ^aaaa01\n\nİki. ^bbbb02\n\nÜç. ^cccc03\n\nDört. ^dddd04\n'
+const none = { same: [], omit: [] }
+
+test('progress: translated, untranslated and missing paragraphs; headings do not count', () => {
+  const tr = '# Heading ^hhhh01\n\nOne. ^aaaa01\n\nİki. ^bbbb02\n\nDört. ^dddd04\n'
+  const p = T.progress(tr, ORIG, none)
+  assert.strictEqual(p.total, 4)
+  assert.strictEqual(p.done, 1)
+  assert.deepStrictEqual(p.untranslated.map(u => u.id), ['bbbb02', 'dddd04'])
+  assert.strictEqual(tr.slice(p.untranslated[0].from, p.untranslated[0].to), 'İki. ^bbbb02')
+  assert.deepStrictEqual(p.missing.map(m => m.id), ['cccc03'])
+  assert.strictEqual(p.missing[0].at, tr.indexOf('İki. ^bbbb02') + 'İki. ^bbbb02'.length)
+})
+
+test('progress: as is and omitted count as done; split and merged translations count', () => {
+  const tr = '# H ^hhhh01\n\nOne. ^aaaa01\n\nTwo, part one. ^bbbb02\n\nPart two. ^bbbb02-2\n\nThree and four. ^cccc03 ^dddd04\n'
+  assert.strictEqual(T.progress(tr, ORIG, none).done, 4)
+  const tr2 = '# H ^hhhh01\n\nBir. ^aaaa01\n\nİki. ^bbbb02\n'
+  const p = T.progress(tr2, ORIG, { same: ['aaaa01'], omit: ['cccc03', 'dddd04'] })
+  assert.deepStrictEqual([p.done, p.total], [3, 4])
+  assert.deepStrictEqual(p.untranslated.map(u => u.id), ['bbbb02'])
+  assert.deepStrictEqual(p.missing, [])
+  assert.deepStrictEqual(p.omitted, ['cccc03', 'dddd04'])
+  assert.deepStrictEqual(p.same, ['aaaa01'])
+})
+
+test('omitBlocks: every part of the paragraph goes, with its blank lines; a merged block stays', () => {
+  const tr = 'One. ^aaaa01\n\nTwo. ^bbbb02\n\nMore. ^bbbb02-2\n\nThree. ^cccc03\n'
+  assert.strictEqual(T.omitBlocks(tr, 'bbbb02'), 'One. ^aaaa01\n\nThree. ^cccc03\n')
+  assert.strictEqual(T.omitBlocks('A ^aaaa01 ^bbbb02\n', 'bbbb02'), 'A ^aaaa01 ^bbbb02\n')
+  assert.strictEqual(T.omitBlocks('Only. ^aaaa01\n', 'aaaa01'), '')
+})
+
+test('restoreBlock: the Original paragraph comes back after the one before it in the Original', () => {
+  const tr = '# H ^hhhh01\n\nOne. ^aaaa01\n\nFour. ^dddd04\n'
+  assert.strictEqual(T.restoreBlock(tr, ORIG, 'cccc03'), '# H ^hhhh01\n\nOne. ^aaaa01\n\nÜç. ^cccc03\n\nFour. ^dddd04\n')
+  assert.strictEqual(T.restoreBlock('Four. ^dddd04\n', ORIG, 'hhhh01'), '# Başlık ^hhhh01\n\nFour. ^dddd04\n')
+  assert.strictEqual(T.restoreBlock('', ORIG, 'bbbb02'), 'İki. ^bbbb02\n')
+  const back = T.restoreBlock(tr, ORIG, 'cccc03')
+  assert.deepStrictEqual(T.progress(back, ORIG, none).untranslated.map(u => u.id), ['cccc03'])
+})
+
 console.log(passed + ' passed')

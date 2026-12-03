@@ -231,7 +231,74 @@
     return out
   }
 
+  // ───────── part 2: progress, "as is", omitted ─────────
+
+  function hasRoot(b, root) { return b.ids.some(function (id) { return rootOf(id) === root }) }
+
+  // How far the Translation of a chapter is. Units are the Original's paragraphs (every block with
+  // an id but headings). marks: { same: [root], omit: [root] }. Returns
+  //   { total, done, untranslated: [{ from, to, id }], missing: [{ at, id }], omitted: [id], same: [id] }
+  // missing[].at: where the paragraph would go back (after the one before it in the Original).
+  function progress(trans, orig, marks) {
+    marks = marks || {}
+    var same = new Set(marks.same || []), omit = new Set(marks.omit || [])
+    var tb = blocks(trans), ob = blocks(orig)
+    var byRoot = {}
+    tb.forEach(function (b) { b.ids.forEach(function (id) { var r = rootOf(id); (byRoot[r] = byRoot[r] || []).indexOf(b) < 0 && byRoot[r].push(b) }) })
+    var out = { total: 0, done: 0, untranslated: [], missing: [], omitted: [], same: [] }
+    var lastEnd = 0
+    ob.forEach(function (o) {
+      if (!o.ids.length) return
+      var root = rootOf(o.ids[0]), mine = byRoot[root] || []
+      var heading = o.kind === 'heading'
+      if (!heading) {
+        out.total++
+        if (omit.has(root)) { out.done++; out.omitted.push(root) }
+        else if (same.has(root)) { out.done++; out.same.push(root) }
+        else if (!mine.length) out.missing.push({ at: lastEnd, id: root })
+        else if (mine.length === 1 && mine[0].ids.length === 1 && mine[0].ids[0] === root && norm(bodyOf(mine[0].text)) === norm(bodyOf(o.text))) out.untranslated.push({ from: mine[0].from, to: mine[0].to, id: root })
+        else out.done++
+      }
+      mine.forEach(function (b) { if (b.to > lastEnd) lastEnd = b.to })
+    })
+    return out
+  }
+
+  // The Translation without the paragraph of `root` (all its split-off parts too, with the blank
+  // lines around them). A block that also holds another paragraph (merged) is left alone.
+  function omitBlocks(text, root) {
+    text = String(text || '')
+    if (blocks(text).some(function (b) { return hasRoot(b, root) && b.ids.some(function (id) { return rootOf(id) !== root }) })) return text
+    for (;;) {
+      var bs = blocks(text), i = -1
+      for (var k = 0; k < bs.length; k++) if (bs[k].ids.length && hasRoot(bs[k], root)) { i = k; break }
+      if (i < 0) return text
+      var b = bs[i]
+      if (bs[i + 1]) text = text.slice(0, b.from) + text.slice(bs[i + 1].from)
+      else if (bs[i - 1]) text = text.slice(0, bs[i - 1].to) + text.slice(b.to)
+      else return ''
+    }
+  }
+
+  // The Translation with a copy of the Original paragraph of `root`, after the nearest paragraph
+  // before it (in the Original's order) that the Translation has; at the start if none.
+  function restoreBlock(trans, orig, root) {
+    trans = String(trans || '')
+    var ob = blocks(orig), at = -1
+    for (var i = 0; i < ob.length; i++) if (ob[i].ids.length && rootOf(ob[i].ids[0]) === root) { at = i; break }
+    if (at < 0) return trans
+    var copy = ob[at].text, tb = blocks(trans)
+    for (var j = at - 1; j >= 0; j--) {
+      if (!ob[j].ids.length) continue
+      var r = rootOf(ob[j].ids[0]), end = -1
+      tb.forEach(function (b) { if (hasRoot(b, r) && b.to > end) end = b.to })
+      if (end >= 0) return trans.slice(0, end) + '\n\n' + copy + trans.slice(end)
+    }
+    return trans.trim() ? copy + '\n\n' + trans : copy + '\n'
+  }
+
   return {
+    progress: progress, omitBlocks: omitBlocks, restoreBlock: restoreBlock,
     untranslatedRanges: untranslatedRanges, maskUntranslated: maskUntranslated,
     ID_RE_SRC: ID_RE_SRC,
     bodyOf: bodyOf, splitBlock: splitBlock, mergeBlocks: mergeBlocks, nextSuffix: nextSuffix,
