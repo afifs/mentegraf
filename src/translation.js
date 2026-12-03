@@ -51,5 +51,162 @@ var Translation = (function () {
     if (first) Writer.openForNode(first, { focus: false })
   }
 
+  // ───────── the editor: hidden ids, pairing, split and merge ─────────
+
+  var TC = window.TranslationCore
+  var TAIL = new RegExp('(?:[ \\t]' + (TC ? TC.ID_RE_SRC : '\\^[a-z0-9]{4,12}(?:-\\d+)?') + ')+[ \\t]*$')
+  var ALL_IDS = new RegExp('\\^([a-z0-9]{4,12}(?:-\\d+)?)(?=[ \\t]|$)', 'gm')
+  var pairRoot = null, pairVersion = 0
+
+  function idSet(doc) {
+    var set = new Set(), m, text = doc.toString()
+    ALL_IDS.lastIndex = 0
+    while ((m = ALL_IDS.exec(text))) set.add(m[1])
+    return set
+  }
+
+  // Blocks of a document, cached per document.
+  var cache = new WeakMap()
+  function blocksOf(state) {
+    var b = cache.get(state.doc)
+    if (!b) { b = TC.blocks(state.doc.toString()); cache.set(state.doc, b) }
+    return b
+  }
+  function blockAt(state, pos) {
+    var bs = blocksOf(state)
+    for (var i = 0; i < bs.length; i++) if (pos >= bs[i].from && pos <= bs[i].to) return { block: bs[i], index: i, list: bs }
+    return null
+  }
+  function mergeable(b) { return b && b.ids.length && b.kind !== 'list' }
+
+  // Hidden ids (and atomic: the cursor jumps over them), and the paired paragraph highlighted.
+  function decorations(view) {
+    var hide = CM.Decoration.replace({}), pair = CM.Decoration.line({ class: 'tr-pair' })
+    var ranges = [], hidden = [], doc = view.state.doc
+    view.visibleRanges.forEach(function (r) {
+      for (var pos = r.from; pos <= r.to;) {
+        var line = doc.lineAt(pos), m = TAIL.exec(line.text)
+        if (m) { ranges.push(hide.range(line.from + m.index, line.to)); hidden.push(hide.range(line.from + m.index, line.to)) }
+        pos = line.to + 1
+      }
+    })
+    if (pairRoot) {
+      blocksOf(view.state).forEach(function (b) {
+        if (!b.ids.some(function (id) { return TC.rootOf(id) === pairRoot })) return
+        for (var p = b.from; p <= b.to;) { var l = doc.lineAt(p); ranges.push(pair.range(l.from)); p = l.to + 1 }
+      })
+    }
+    return { all: CM.Decoration.set(ranges, true), hidden: CM.Decoration.set(hidden, true) }
+  }
+
+  var plugin = null
+  function makePlugin() {
+    plugin = CM.ViewPlugin.fromClass(function (view) {
+      var self = this
+      function compute(v) {
+        var d = on ? decorations(v) : { all: CM.Decoration.none, hidden: CM.Decoration.none }
+        self.decorations = d.all; self.hidden = d.hidden; self.v = pairVersion
+      }
+      compute(view)
+      this.update = function (u) { if (u.docChanged || u.viewportChanged || self.v !== pairVersion) compute(u.view) }
+    }, { decorations: function (p) { return p.decorations } })
+    return plugin
+  }
+
+  function refreshPanes() {
+    pairVersion++
+    ;[Writer.viewFor(Writer.mainPath()), Writer.viewFor(originalPath(Writer.mainPath() || ''))].forEach(function (v) { if (v) v.dispatch({}) })
+  }
+
+  // Bring the block of `root` to the middle of a view (without moving its cursor).
+  function reveal(view, root) {
+    if (!view) return
+    var b = blocksOf(view.state).filter(function (x) { return x.ids.some(function (id) { return TC.rootOf(id) === root }) })[0]
+    if (b) view.dispatch({ effects: CM.EditorView.scrollIntoView(b.from, { y: 'center' }) })
+  }
+
+  function pairFromTranslation(state) {
+    var at = blockAt(state, state.selection.main.head)
+    var root = at && at.block.ids.length ? TC.rootOf(at.block.ids[0]) : null
+    if (root === pairRoot) return
+    pairRoot = root
+    setTimeout(function () {
+      refreshPanes()
+      if (root) reveal(Writer.viewFor(originalPath(Writer.mainPath() || '')), root)
+    }, 0)
+  }
+
+  function pairFromOriginal(view, pos) {
+    var at = blockAt(view.state, pos)
+    if (!at || !at.block.ids.length) return
+    pairRoot = TC.rootOf(at.block.ids[0])
+    refreshPanes()
+    reveal(Writer.viewFor(Writer.mainPath()), pairRoot)
+  }
+
+  function isTranslation(view) { return on && !view.state.readOnly && Writer.viewFor(Writer.mainPath()) === view }
+
+  function enter(view) {
+    if (!isTranslation(view)) return false
+    var sel = view.state.selection.main
+    if (!sel.empty) return false
+    var at = blockAt(view.state, sel.head)
+    if (!at || !mergeable(at.block) || at.block.kind === 'code') return false
+    var b = at.block, parts = TC.splitBlock(b.text, sel.head - b.from, idSet(view.state.doc))
+    var insert = parts.first + '\n\n' + parts.second
+    var cursor = b.from + parts.first.length + 2
+    if (!TC.bodyOf(parts.first)) cursor = b.from               // split at the start: stay on the new empty one
+    view.dispatch({ changes: { from: b.from, to: b.to, insert: insert }, selection: { anchor: cursor }, scrollIntoView: true, userEvent: 'translation.split' })
+    return true
+  }
+
+  function join(view, forward) {
+    if (!isTranslation(view)) return false
+    var sel = view.state.selection.main
+    if (!sel.empty) return false
+    var at = blockAt(view.state, sel.head)
+    if (!at || !mergeable(at.block)) return false
+    var b = at.block
+    var a = forward ? b : at.list[at.index - 1], c = forward ? at.list[at.index + 1] : b
+    var edge = forward ? b.from + TC.bodyOf(b.text).length : b.from
+    if (sel.head !== edge || !mergeable(a) || !mergeable(c)) return false
+    var merged = TC.mergeBlocks(a.text, c.text), cursor = a.from + TC.bodyOf(a.text).length + (TC.bodyOf(a.text) && TC.bodyOf(c.text) ? 1 : 0)
+    view.dispatch({ changes: { from: a.from, to: c.to, insert: merged }, selection: { anchor: cursor }, userEvent: 'translation.merge' })
+    return true
+  }
+
+  // Typing or deleting may never take an id away (the paragraph would lose its Original).
+  function protect(tr) {
+    if (!on || !tr.docChanged || tr.startState.readOnly) return tr
+    if (!(tr.isUserEvent('input') || tr.isUserEvent('delete') || tr.isUserEvent('move'))) return tr
+    var before = idSet(tr.startState.doc), after = idSet(tr.newDoc), lost = false
+    before.forEach(function (id) { if (!after.has(id)) lost = true })
+    if (!lost) return tr
+    setTimeout(function () { Writer.flash(L('trIdKept')) }, 0)
+    return []
+  }
+
+  function extension() {
+    return [
+      makePlugin(),
+      CM.EditorView.atomicRanges.of(function (view) { var p = view.plugin(plugin); return p ? p.hidden : CM.Decoration.none }),
+      CM.EditorState.transactionFilter.of(protect),
+      CM.keymap.of([
+        { key: 'Enter', run: enter },
+        { key: 'Backspace', run: function (v) { return join(v, false) } },
+        { key: 'Delete', run: function (v) { return join(v, true) } }
+      ]),
+      CM.EditorView.updateListener.of(function (u) { if (u.selectionSet && isTranslation(u.view)) pairFromTranslation(u.state) }),
+      CM.EditorView.domEventHandlers({ mousedown: function (e, view) {
+        if (!on || !view.state.readOnly) return false
+        var pos = view.posAtCoords({ x: e.clientX, y: e.clientY })
+        if (pos != null) setTimeout(function () { pairFromOriginal(view, pos) }, 0)
+        return false
+      } })
+    ]
+  }
+
+  if (window.Writer && window.CM && TC) Writer.addExtension(extension())
+
   return { apply: apply, active: active, info: function () { return info }, originalPath: originalPath }
 })()

@@ -170,8 +170,44 @@
     return { pre: pre, chapters: chapters }
   }
 
+  // A block's words without the ids at its end.
+  function bodyOf(text) { return String(text || '').replace(TAIL_RE, '').replace(/[ \t]+$/, '') }
+
+  function withIds(body, ids) { return body + ids.map(function (id) { return ' ^' + id }).join('') }
+
+  // The next free id for a paragraph split off from `root`: root-2, root-3…
+  function nextSuffix(root, taken) {
+    for (var n = 2; ; n++) if (!taken.has(root + '-' + n)) return root + '-' + n
+  }
+
+  // Split a block (its text, ids at the end) at `offset`. The first part keeps the block's first
+  // id; the second gets the block's other ids (a merged block), or else the next free suffix of
+  // the first id's root. Splitting at the very start leaves the first part empty instead, and the
+  // empty part takes the new id. An empty part is " ^id": still a block with an id.
+  function splitBlock(text, offset, taken) {
+    var ids = idsAt(text), body = bodyOf(text)
+    offset = Math.max(0, Math.min(offset, body.length))
+    var a = body.slice(0, offset).replace(/\s+$/, ''), b = body.slice(offset).replace(/^\s+/, '')
+    var root = rootOf(ids[0])
+    if (!a) return { first: withIds('', [nextSuffix(root, taken)]), second: withIds(b, ids) }
+    return { first: withIds(a, [ids[0]]), second: withIds(b, ids.length > 1 ? ids.slice(1) : [nextSuffix(root, taken)]) }
+  }
+
+  // Merge two blocks into one: their words joined with a space, their ids at the end in order.
+  // Ids of the same Original paragraph collapse into one (the root itself when it is there).
+  function mergeBlocks(a, b) {
+    var words = [bodyOf(a), bodyOf(b)].filter(function (x) { return x.trim() }).join(' ')
+    var order = [], best = {}
+    idsAt(a).concat(idsAt(b)).forEach(function (id) {
+      var r = rootOf(id)
+      if (!(r in best)) { order.push(r); best[r] = id } else if (id === r) best[r] = id
+    })
+    return withIds(words, order.map(function (r) { return best[r] }))
+  }
+
   return {
     ID_RE_SRC: ID_RE_SRC,
+    bodyOf: bodyOf, splitBlock: splitBlock, mergeBlocks: mergeBlocks, nextSuffix: nextSuffix,
     blocks: blocks,
     idsAt: idsAt,
     canCarryId: canCarryId,

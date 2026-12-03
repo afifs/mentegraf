@@ -84,4 +84,31 @@ test('topHeadingLevel', () => {
   assert.strictEqual(T.topHeadingLevel('no headings'), 1)
 })
 
+test('splitBlock: the first part keeps the id, the second gets the next free suffix', () => {
+  assert.deepStrictEqual(T.splitBlock('Bir. İki. ^abc123', 5, new Set(['abc123'])), { first: 'Bir. ^abc123', second: 'İki. ^abc123-2' })
+  assert.deepStrictEqual(T.splitBlock('Bir. İki. ^abc123', 5, new Set(['abc123', 'abc123-2'])).second, 'İki. ^abc123-3')
+})
+
+test('splitBlock: a merged block keeps its first id in the first part, the others in the second', () => {
+  assert.deepStrictEqual(T.splitBlock('A. B. ^abc123 ^def456', 3, new Set(['abc123', 'def456'])), { first: 'A. ^abc123', second: 'B. ^def456' })
+})
+
+test('splitBlock: at the end the second part is empty, at the start the first is', () => {
+  assert.deepStrictEqual(T.splitBlock('Bir. ^abc123', 4, new Set(['abc123'])), { first: 'Bir. ^abc123', second: ' ^abc123-2' })
+  assert.deepStrictEqual(T.splitBlock('Bir. ^abc123', 0, new Set(['abc123'])), { first: ' ^abc123-2', second: 'Bir. ^abc123' })
+  assert.strictEqual(T.blocks(' ^abc123-2')[0].ids[0], 'abc123-2')
+})
+
+test('mergeBlocks: words joined with a space, ids kept in order at the end', () => {
+  assert.strictEqual(T.mergeBlocks('A ^x1x1x1', 'B ^y2y2y2'), 'A B ^x1x1x1 ^y2y2y2')
+  assert.strictEqual(T.mergeBlocks('A ^abc123', 'B ^abc123-2'), 'A B ^abc123')
+  assert.strictEqual(T.mergeBlocks('A ^abc123-2', 'B ^abc123-3'), 'A B ^abc123-2')
+  assert.strictEqual(T.mergeBlocks(' ^abc123-2', 'B ^abc123'), 'B ^abc123')
+})
+
+test('bodyOf: the text of a block without its ids', () => {
+  assert.strictEqual(T.bodyOf('A b. ^abc123 ^def456-2'), 'A b.')
+  assert.strictEqual(T.bodyOf(' ^abc123'), '')
+})
+
 console.log(passed + ' passed')
