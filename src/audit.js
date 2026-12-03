@@ -198,10 +198,12 @@ var Audit = (function () {
           text: g.forms.map(function (f) { return L('au_style_' + f.style) + ' ' + quote(f.form) + ' ' + L('au_times').replace('%n', f.n) }).join(' · '), done: keyOk(g.key) })
       })
     }
-    // TDK punctuation: for books written in Turkish (the book's language, not the menus')
+    // Punctuation and style, by the rules of the book's language (languages/): TDK for Turkish,
+    // the English style profile for English. The book's language, not the menus'.
     var bookLang = window.Spell && Spell.language ? Spell.language() : (window.curLang || 'tr')
-    if (chs.length && api() && api().textPunctuation && bookLang === 'tr') {
-      var pu = await api().textPunctuation({ only: only, overrides: ov2 })
+    if (chs.length && api() && api().textPunctuation) {
+      var style = window.Languages ? Languages.styleFor(bookLang, (window.projectSettings || {}).style) : {}
+      var pu = await api().textPunctuation({ only: only, overrides: ov2, lang: bookLang, style: style })
       if (my !== seq) return items
       ;((pu && pu.rules) || []).forEach(function (r) {
         var ch = byPath[r.path]

@@ -18,6 +18,7 @@ const path = require('path')
 const ProjectFormat = require('./projectFormat')
 const Dictionary = require('./dictionary')
 const TranslationCore = require('./translationCore')
+const Languages = require('./languages')
 
 const MANIFEST = 'project.mentegraf'
 const FORMAT = '3.0'
@@ -867,15 +868,16 @@ function spellingVariantsNow(dir, opts, suspicious) {
 // Returns { rules: [{ rule, path, hits: [{ line, col, len }] }] } — one entry per rule and text.
 // a bibliography entry: "Surname, Name. *Title*…"
 const BIBLIO = /^\s*\p{Lu}[\p{L}'’ -]{1,40},\s+\p{Lu}[\p{L}. -]{0,40}\.\s.*\*[^*]+\*/u
-const PUNCT_RULES = [
-  ['dash', /(?<=\S[^\S\n]*)(—|(?<=\s)–(?=\s))/gu],
-  ['spaceBefore', /(?<=[\p{L}\p{N}”’"*_)])[^\S\n]+[,.;:!?](?=[\s"”’)\]]|$)/gu],
-  ['spaceAfter', /(?<=\p{L})[,;!?](?=\p{L})|(?<=\p{Ll}{2})[.:](?=\p{Lu}\p{Ll})/gu],
-  ['dots', /(?<![.?!…])\.\.(?![.])|\.{4,}/gu],
-  ['conj', /,[^\S\n]+(?:ve|veya|yahut|ya da)(?![\p{L}])|(?<![\p{L}])(?:ve|veya|yahut),/gu]
-]
-function punctuationIssues(dir, opts) { return cached('punct', dir, opts, () => punctuationNow(dir, opts)) }
+// Punctuation and style rules come from the module of the book's language (languages/):
+// opts.lang ('tr' when not given), opts.style (that language's style, e.g. the English profile).
+function punctuationIssues(dir, opts) {
+  const o = opts || {}
+  return cached('punct', dir, opts, () => punctuationNow(dir, opts), (o.lang || 'tr') + JSON.stringify(o.style || {}))
+}
 function punctuationNow(dir, opts) {
+  const o = opts || {}
+  const lang = Languages.get(o.lang || 'tr')
+  const PUNCT_RULES = lang.rules(Languages.styleFor(lang.code, o.style)).map(r => [r.id, r.re, r.check])
   const out = []
   bodyTexts(dir, opts).forEach(t => {
     const by = {}
@@ -884,11 +886,12 @@ function punctuationNow(dir, opts) {
       if (!proseLine(raw) || /^\s*(```|<)/.test(raw) || BIBLIO.test(raw)) continue
       // markup is filled with a mark that is neither a letter nor a space, so "word[^1]." stays tight
       const line = blankMarkup(raw, '\u0001').replace(/`[^`]*`/g, s => '\u0001'.repeat(s.length))
-      PUNCT_RULES.forEach(([rule, re]) => {
+      PUNCT_RULES.forEach(([rule, re, check]) => {
         re.lastIndex = 0
         let m
         while ((m = re.exec(line))) {
           if (!m[0].length) { re.lastIndex++; continue }
+          if (check && !check(m, line)) continue
           // a dash that opens a line of dialogue is right
           if (rule === 'dash' && /^\s*(>\s*)?[*_]*$/.test(line.slice(0, m.index))) continue
           ;(by[rule] = by[rule] || []).push({ line: i + 1, col: m.index, len: m[0].length })

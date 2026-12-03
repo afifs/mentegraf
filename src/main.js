@@ -466,7 +466,8 @@ ipcMain.handle('text-mentions', (event, terms, opts) => {
 // Book-wide consistency checks for the work queue: spelling variants and repeated paragraphs.
 function checkOpts(o) {
   o = o && typeof o === 'object' ? o : {}
-  return { overrides: o.overrides && typeof o.overrides === 'object' ? o.overrides : {}, only: Array.isArray(o.only) ? o.only.slice(0, 5000) : undefined, min: typeof o.min === 'number' ? o.min : undefined }
+  return { overrides: o.overrides && typeof o.overrides === 'object' ? o.overrides : {}, only: Array.isArray(o.only) ? o.only.slice(0, 5000) : undefined, min: typeof o.min === 'number' ? o.min : undefined,
+    lang: o.lang === 'en' ? 'en' : 'tr', style: o.style && typeof o.style === 'object' ? o.style : undefined }
 }
 ipcMain.handle('text-variants', (event, opts) => {
   try { return ProjectStore.spellingVariants(currentDir || null, checkOpts(opts)) } catch (e) { return { groups: [], error: e.message } }
