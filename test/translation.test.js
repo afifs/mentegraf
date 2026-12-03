@@ -1,0 +1,114 @@
+// Run: node test/translation.test.js
+// The editor rules of a translation project (src/translation.js), driven through a real
+// CodeMirror state; the view and the rest of the app are stand-ins.
+'use strict'
+const assert = require('assert')
+const fs = require('fs')
+const path = require('path')
+const vm = require('vm')
+const { EditorState, EditorSelection } = require('@codemirror/state')
+const TC = require('../src/translationCore')
+
+let passed = 0
+function test(name, fn) {
+  try { fn(); passed++; console.log('  ok  ' + name) } catch (e) { console.log('  FAIL ' + name + '\n       ' + e.message); process.exitCode = 1 }
+}
+
+// Load translation.js in a sandbox and collect the extension it gives the writer.
+let ext = null, flashed = '', view = null
+const facet = { of: x => x }
+const ctx = {
+  console, setTimeout: f => f(), WeakMap, Set, Map, L: k => k, TranslationCore: TC,
+  CM: {
+    EditorState: { transactionFilter: { of: f => ({ txFilter: f }) }, readOnly: EditorState.readOnly },
+    EditorView: { atomicRanges: facet, updateListener: facet, domEventHandlers: x => x, scrollIntoView: () => null },
+    EditorSelection,
+    keymap: facet, ViewPlugin: { fromClass: () => ({}) }, Decoration: { none: null }
+  },
+  document: { getElementById: () => ({ classList: { add() {} }, textContent: '' }), body: { classList: { toggle() {} } } },
+  Writer: { addExtension: e => { ext = e }, onOpen() {}, viewFor: () => view, mainPath: () => 'manuscript/a.md', flash: t => { flashed = t }, closeOriginal() {} },
+  Binder: { isOpen: () => true, get: () => ({ items: [] }) },
+  cy: { getElementById: () => ({ length: 0 }) }
+}
+ctx.window = ctx
+vm.createContext(ctx)
+vm.runInContext(fs.readFileSync(path.join(__dirname, '../src/translation.js'), 'utf8') + ';this.Translation = Translation', ctx)
+ctx.Translation.apply('translation', {})
+const filters = ext.filter(x => x && x.txFilter).map(x => x.txFilter)
+const keys = ext.find(x => Array.isArray(x) && x[0] && x[0].key)
+const key = k => keys.find(x => x.key === k).run
+
+function editor(doc, pos) {
+  let state = EditorState.create({ doc, selection: { anchor: pos } })
+  view = {
+    get state() { return state },
+    dispatch(spec) {
+      let tr = state.update(spec)
+      for (const f of filters) {
+        const r = f(tr)
+        if (Array.isArray(r) && !r.length) return
+        if (Array.isArray(r)) tr = state.update(...r)
+      }
+      state = tr.state
+    }
+  }
+  return view
+}
+const select = (v, pos, event) => v.dispatch({ selection: EditorSelection.cursor(pos), userEvent: event || 'select.pointer' })
+const type = (v, text) => { const h = v.state.selection.main.head; v.dispatch({ changes: { from: h, insert: text }, selection: { anchor: h + text.length }, userEvent: 'input.type' }) }
+
+test('a click at the end of a paragraph puts the cursor before its hidden id', () => {
+  const v = editor('First para ^abc123\n\nNext ^def456', 0)
+  select(v, 18)
+  assert.strictEqual(v.state.selection.main.head, 10)
+})
+
+test('typing after End goes into the words, the id stays at the end', () => {
+  const v = editor('First para ^abc123', 0)
+  select(v, 18, 'select')
+  type(v, ' more')
+  assert.strictEqual(v.state.doc.toString(), 'First para more ^abc123')
+  assert.deepStrictEqual(TC.blocks(v.state.doc.toString())[0].ids, ['abc123'])
+})
+
+test('moving right from the end of a paragraph goes on to the next line', () => {
+  const v = editor('One ^abc123\n\nTwo ^def456', 0)
+  select(v, 3)
+  v.dispatch({ selection: EditorSelection.cursor(11), userEvent: 'select' })
+  assert.strictEqual(v.state.selection.main.head, 12)
+})
+
+test('Backspace at the start of a paragraph does not pull it into the heading above', () => {
+  const v = editor('# Başlık ^hhhh11\n\nGövde ^bbbb22', 18)
+  assert.strictEqual(key('Backspace')(v), false)
+  assert.strictEqual(v.state.doc.toString(), '# Başlık ^hhhh11\n\nGövde ^bbbb22')
+})
+
+test('Backspace does not merge a paragraph into a footnote definition', () => {
+  const v = editor('[^1]: Not ^ffff11\n\nMetin ^bbbb22', 19)
+  assert.strictEqual(key('Backspace')(v), false)
+})
+
+test('Enter in a footnote definition does not split it into a paragraph', () => {
+  const v = editor('[^1]: Bir not. İki. ^ffff11', 14)
+  assert.strictEqual(key('Enter')(v), false)
+})
+
+test('paragraphs still split and merge', () => {
+  let v = editor('Bir. İki. ^abc123', 5)
+  assert.strictEqual(key('Enter')(v), true)
+  assert.strictEqual(v.state.doc.toString(), 'Bir. ^abc123\n\nİki. ^abc123-2')
+  v = editor('A ^aaaa11\n\nB ^bbbb22', 11)
+  assert.strictEqual(key('Backspace')(v), true)
+  assert.strictEqual(v.state.doc.toString(), 'A B ^aaaa11 ^bbbb22')
+})
+
+test('deleting an id is refused with a message', () => {
+  const v = editor('A ^aaaa11\n\nB ^bbbb22', 0)
+  flashed = ''
+  v.dispatch({ changes: { from: 0, to: 9 }, userEvent: 'delete.selection' })
+  assert.strictEqual(v.state.doc.toString(), 'A ^aaaa11\n\nB ^bbbb22')
+  assert.strictEqual(flashed, 'trIdKept')
+})
+
+console.log(passed + ' passed' + (process.exitCode ? ', some FAILED' : ''))

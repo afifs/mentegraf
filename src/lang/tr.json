@@ -486,5 +486,5 @@
   "trOriginal": "Orijinal",
   "trTranslation": "Çeviri",
   "originalMissing": "Orijinal metin bulunamadı: %s",
-  "trIdKept": "Paragraf kimliği silinemez. Paragrafın içeriğini silebilirsiniz; paragrafın kendisini silmek iş listesinden yapılacak."
+  "trIdKept": "Paragraf kimliği silinemez. Paragrafın sözcüklerini silebilirsiniz."
 }

@@ -48,6 +48,7 @@
     if (/^\s*!\[[^\]]*\]\([^)]*\)(\{[^}]*\})?\s*$/.test(text) && text.indexOf('\n') < 0) return 'figure'
     if (/^\s*(<!--|<\w)/.test(first)) return 'html'
     if (HEADING.test(first)) return 'heading'
+    if (/^\[\^[^\]]+\]:/.test(first)) return 'footnote'
     if (LIST_ITEM.test(first)) return 'list'
     return 'text'
   }

@@ -77,7 +77,10 @@ var Translation = (function () {
     for (var i = 0; i < bs.length; i++) if (pos >= bs[i].from && pos <= bs[i].to) return { block: bs[i], index: i, list: bs }
     return null
   }
-  function mergeable(b) { return b && b.ids.length && b.kind !== 'list' }
+  // Plain paragraphs merge; paragraphs and headings split. Lists, quotes and footnote definitions
+  // keep the editor's own Enter and Backspace (their Markdown would break).
+  function mergeable(b) { return !!(b && b.ids.length && b.kind === 'text') }
+  function splittable(b) { return !!(b && b.ids.length && (b.kind === 'text' || b.kind === 'heading')) }
 
   // Hidden ids (and atomic: the cursor jumps over them), and the paired paragraph highlighted.
   function decorations(view) {
@@ -151,7 +154,7 @@ var Translation = (function () {
     var sel = view.state.selection.main
     if (!sel.empty) return false
     var at = blockAt(view.state, sel.head)
-    if (!at || !mergeable(at.block) || at.block.kind === 'code') return false
+    if (!at || !splittable(at.block)) return false
     var b = at.block, parts = TC.splitBlock(b.text, sel.head - b.from, idSet(view.state.doc))
     var insert = parts.first + '\n\n' + parts.second
     var cursor = b.from + parts.first.length + 2
@@ -175,6 +178,31 @@ var Translation = (function () {
     return true
   }
 
+  // The cursor never stays inside or after the hidden ids at the end of a line: a click or End there
+  // puts it at the end of the words, so that typing goes into the paragraph; moving on from the
+  // end of the words goes to the next line.
+  function fixPos(doc, pos, from) {
+    var line = doc.lineAt(pos), m = TAIL.exec(line.text)
+    if (!m) return pos
+    var start = line.from + m.index
+    if (pos <= start || pos > line.to) return pos
+    if (from === start) return Math.min(line.to + 1, doc.length)
+    return start
+  }
+
+  function clamp(tr) {
+    if (!on || !tr.selection || tr.startState.readOnly) return tr
+    var doc = tr.newDoc, from = tr.docChanged ? -1 : tr.startState.selection.main.head, changed = false
+    var ranges = tr.selection.ranges.map(function (r) {
+      var h = fixPos(doc, r.head, from), a = r.empty ? h : fixPos(doc, r.anchor, -1)
+      if (h === r.head && a === r.anchor) return r
+      changed = true
+      return r.empty ? CM.EditorSelection.cursor(h) : CM.EditorSelection.range(a, h)
+    })
+    if (!changed) return tr
+    return [tr, { selection: CM.EditorSelection.create(ranges, tr.selection.mainIndex), sequential: true }]
+  }
+
   // Typing or deleting may never take an id away (the paragraph would lose its Original).
   function protect(tr) {
     if (!on || !tr.docChanged || tr.startState.readOnly) return tr
@@ -191,6 +219,7 @@ var Translation = (function () {
       makePlugin(),
       CM.EditorView.atomicRanges.of(function (view) { var p = view.plugin(plugin); return p ? p.hidden : CM.Decoration.none }),
       CM.EditorState.transactionFilter.of(protect),
+      CM.EditorState.transactionFilter.of(clamp),
       CM.keymap.of([
         { key: 'Enter', run: enter },
         { key: 'Backspace', run: function (v) { return join(v, false) } },

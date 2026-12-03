@@ -486,5 +486,5 @@
   "trOriginal": "Original",
   "trTranslation": "Translation",
   "originalMissing": "Original text not found: %s",
-  "trIdKept": "A paragraph id cannot be deleted. You can delete the paragraph's words; deleting the paragraph itself is done from the work queue."
+  "trIdKept": "A paragraph id cannot be deleted. You can delete the paragraph's words."
 }

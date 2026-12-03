@@ -1107,7 +1107,8 @@ function importAsset(dir, src) {
 
 // Save As: bring the texts and assets along to the new project folder.
 function copyTextFolders(fromDir, toDir) {
-  TEXT_DIRS.concat(['assets']).forEach(d => {
+  // original/: the Original of a translation project (translationStore.js)
+  TEXT_DIRS.concat(['assets', 'original']).forEach(d => {
     const src = path.join(fromDir, d)
     if (fs.existsSync(src)) fs.cpSync(src, path.join(toDir, d), { recursive: true, force: false, errorOnExist: false })
   })

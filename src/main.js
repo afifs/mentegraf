@@ -614,8 +614,8 @@ async function chooseNewProjectDir(near, name) {
 async function newTranslationProject() {
   const L = labels()
   if (!confirmDiscard()) return
-  const ask = async (message, buttons, detail) => {
-    const r = await dialog.showMessageBox(mainWindow, { type: 'question', message, detail: detail || '', buttons: buttons.concat([L.cancel]), cancelId: buttons.length, noLink: true })
+  const ask = async (message, buttons, detail, defaultId) => {
+    const r = await dialog.showMessageBox(mainWindow, { type: 'question', message, detail: detail || '', buttons: buttons.concat([L.cancel]), cancelId: buttons.length, defaultId: defaultId || 0, noLink: true })
     return r.response >= buttons.length ? -1 : r.response
   }
   const from = await ask(L.trFrom, [L.trFromProject, L.trFromMarkdown], L.trFromDetail)
@@ -636,7 +636,7 @@ async function newTranslationProject() {
     let md = ''
     try { md = fs.readFileSync(source, 'utf8') } catch (e) { dialog.showErrorBox(L.trError, e.message); return }
     const top = TranslationCore.topHeadingLevel(md)
-    const level = await ask(L.trLevel, ['#', '##', '###'], L.trLevelDetail.replace('%l', '#'.repeat(top)))
+    const level = await ask(L.trLevel, ['#', '##', '###'], L.trLevelDetail.replace('%l', '#'.repeat(top)), Math.min(top, 3) - 1)
     if (level < 0) return
     const ORIG = ['en', 'tr', 'de', 'fr']
     const o = await ask(L.trOrigLang, ['English', 'Türkçe', 'Deutsch', 'Français'])

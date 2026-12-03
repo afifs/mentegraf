@@ -821,7 +821,8 @@ var Writer = (function () {
   function spellPlugin() {
     var mark = CM.Decoration.mark({ class: 'cm-misspelled' })
     function find(v) {
-      if (!spellActive()) return CM.Decoration.none
+      // A read-only text is the Original of a translation project, in another language: not checked.
+      if (!spellActive() || v.state.readOnly) return CM.Decoration.none
       var doc = v.state.doc, ranges = []
       var last = v.visibleRanges.length ? doc.lineAt(v.visibleRanges[v.visibleRanges.length - 1].to).number : 0
       var skip = skippedLines(doc, last)
@@ -1386,7 +1387,8 @@ var Writer = (function () {
     boundCy = cy
     cy.on('remove', 'node', function () {
       setTimeout(function () {
-        panes.slice().forEach(function (p) { if (p !== primary && p.current && cy.getElementById(p.current.nodeId).empty()) closePane(p) })
+        // (the read-only Original pane belongs to no node: it follows the main pane)
+        panes.slice().forEach(function (p) { if (p !== primary && !p.readOnly && p.current && cy.getElementById(p.current.nodeId).empty()) closePane(p) })
         if (primary && primary.current && cy.getElementById(primary.current.nodeId).empty()) close()
       }, 0)
     })

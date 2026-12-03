@@ -492,4 +492,14 @@ test('original/ texts can be read but never written through the text paths', () 
   assert.strictEqual(read(dir, 'original/a.md'), 'Orijinal ^abc123\n')
 })
 
+test('Save As brings the Original of a translation project along', () => {
+  const from = tmp(), to = tmp()
+  fs.mkdirSync(path.join(from, 'original', 'manuscript'), { recursive: true })
+  fs.writeFileSync(path.join(from, 'original', 'manuscript', 'a.md'), 'Orijinal ^abc123\n')
+  fs.writeFileSync(path.join(from, 'original', 'original.json'), '{}\n')
+  Store.copyTextFolders(from, to)
+  assert.strictEqual(read(to, 'original/manuscript/a.md'), 'Orijinal ^abc123\n')
+  assert.strictEqual(read(to, 'original/original.json'), '{}\n')
+})
+
 console.log(passed + ' passed' + (process.exitCode ? ', some FAILED' : ''))
