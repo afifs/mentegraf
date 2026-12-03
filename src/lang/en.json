@@ -486,5 +486,10 @@
   "trOriginal": "Original",
   "trTranslation": "Translation",
   "originalMissing": "Original text not found: %s",
-  "trIdKept": "A paragraph id cannot be deleted. You can delete the paragraph's words."
+  "trIdKept": "A paragraph id cannot be deleted. You can delete the paragraph's words.",
+  "au_punct_en_quotes": "Quotation marks against the style (single outside, double inside): %n places",
+  "au_punct_en_ize": "-ise / -ize spelling against the style (Oxford: organize, analyse): %n places",
+  "au_punct_en_serial": "Serial comma possibly missing (red, white, and blue): %n places",
+  "au_punct_en_dash": "Dash against the style (spaced en rule – as a dash; 1990–1995 in ranges): %n places",
+  "au_punct_en_titles": "Full stop after a title (British style: Dr, Mr, Mrs): %n places"
 }

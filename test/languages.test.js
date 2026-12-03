@@ -54,4 +54,53 @@ test('the -ize roots: Oxford verbs and nouns, never the verbs that are always -i
   assert.ok(ize.nouns.includes('organ') && ize.nouns.includes('real'))
 })
 
+// ───────── English ─────────
+const en = (rule, line, style) => hits('en', rule, line, style)
+
+test('en: the profiles; Oxford and MHRA agree, "own" takes the project\'s choices', () => {
+  const ox = Languages.styleFor('en', { profile: 'oxford' })
+  assert.deepStrictEqual(ox, { profile: 'oxford', quotes: 'single', spelling: 'ize', serialComma: true, dash: 'en-spaced', titleStops: false })
+  assert.deepStrictEqual(Object.assign({}, Languages.styleFor('en', { profile: 'mhra' }), { profile: 'oxford' }), ox)
+  assert.strictEqual(Languages.styleFor('en', { profile: 'own', quotes: 'double' }).quotes, 'double')
+  assert.strictEqual(Languages.styleFor('en', {}).profile, 'oxford')
+  assert.deepStrictEqual(ids('en'), ['spaceBefore', 'spaceAfter', 'dots', 'en_quotes', 'en_ize', 'en_serial', 'en_dash', 'en_titles'])
+})
+
+test('en_quotes: double quotes outside a single-quoted quotation; apostrophes are not quotes', () => {
+  assert.deepStrictEqual(en('en_quotes', 'He said “yes” at once.'), ['“'])
+  assert.deepStrictEqual(en('en_quotes', 'He said "yes" at once.'), ['"'])
+  assert.deepStrictEqual(en('en_quotes', 'She wrote: ‘He said “yes” at once.’'), [])
+  assert.deepStrictEqual(en('en_quotes', 'It’s Dickens’s book, from the ’90s.'), [])
+  assert.deepStrictEqual(en('en_quotes', 'The students’ books and “this”.'), ['“'])
+  assert.deepStrictEqual(en('en_quotes', 'He said ‘yes’ at once.', { profile: 'own', quotes: 'double' }), ['‘'])
+})
+
+test('en_ize: -ise forms of Oxford -ize verbs; never the verbs that are always -ise', () => {
+  assert.deepStrictEqual(en('en_ize', 'They organised it; Realisation came while recognising it.'), ['organised', 'Realisation', 'recognising'])
+  assert.deepStrictEqual(en('en_ize', 'We advertise, revised, exercise, compromise, were surprised, organized, analyse.'), [])
+  assert.deepStrictEqual(en('en_ize', 'They analyzed it.'), ['analyzed'])
+  assert.deepStrictEqual(en('en_ize', 'They organized it.', { profile: 'own', spelling: 'ise' }), ['organized'])
+  assert.deepStrictEqual(en('en_ize', 'They analyzed it.', { profile: 'own', spelling: 'ise' }), ['analyzed'])
+})
+
+test('en_serial: a list of three without the serial comma (to review)', () => {
+  assert.deepStrictEqual(en('en_serial', 'The flag is red, white and blue.').length, 1)
+  assert.deepStrictEqual(en('en_serial', 'The flag is red, white, and blue.'), [])
+  assert.deepStrictEqual(en('en_serial', 'I came and saw it.'), [])
+  assert.deepStrictEqual(en('en_serial', 'However, John and Mary left.'), [])
+  assert.deepStrictEqual(en('en_serial', 'The flag is red, white, and blue.', { profile: 'own', serialComma: false }).length, 1)
+})
+
+test('en_dash: spaced en rule as the dash; en rule in ranges', () => {
+  assert.deepStrictEqual(en('en_dash', 'A word—another word.'), ['—'])
+  assert.deepStrictEqual(en('en_dash', 'A word - another word.'), [' - '])
+  assert.deepStrictEqual(en('en_dash', 'In 1990-1995 it grew.'), ['1990-1995'])
+  assert.deepStrictEqual(en('en_dash', 'A word – another, a well-known one, in 1990–1995.'), [])
+})
+
+test('en_titles: Dr, Mr, Mrs, Ms, St without a full stop', () => {
+  assert.deepStrictEqual(en('en_titles', 'Dr. Smith met Mrs. Jones.'), ['Dr.', 'Mrs.'])
+  assert.deepStrictEqual(en('en_titles', 'Dr Smith met Mrs Jones.'), [])
+})
+
 console.log(passed + ' passed' + (process.exitCode ? ', some FAILED' : ''))

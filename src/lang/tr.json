@@ -486,5 +486,10 @@
   "trOriginal": "Orijinal",
   "trTranslation": "Çeviri",
   "originalMissing": "Orijinal metin bulunamadı: %s",
-  "trIdKept": "Paragraf kimliği silinemez. Paragrafın sözcüklerini silebilirsiniz."
+  "trIdKept": "Paragraf kimliği silinemez. Paragrafın sözcüklerini silebilirsiniz.",
+  "au_punct_en_quotes": "Tırnak işareti stile uymuyor (dışta tek, içte çift tırnak): %n yer",
+  "au_punct_en_ize": "-ise / -ize yazımı stile uymuyor (Oxford: organize, analyse): %n yer",
+  "au_punct_en_serial": "Seri virgül eksik olabilir (red, white, and blue): %n yer",
+  "au_punct_en_dash": "Çizgi stile uymuyor (ara söz: boşluklu kısa çizgi –; aralık: 1990–1995): %n yer",
+  "au_punct_en_titles": "Unvan kısaltmasında nokta (İngiliz yazımı: Dr, Mr, Mrs): %n yer"
 }
