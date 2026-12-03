@@ -502,5 +502,21 @@
   "cfgDashEn": "Spaced en rule ( – )",
   "cfgDashEm": "Closed em rule (—)",
   "cfgSerial": "Serial comma",
-  "cfgTitleStops": "Full stop after titles (Dr.)"
+  "cfgTitleStops": "Full stop after titles (Dr.)",
+  "trSameTip": "As is: this paragraph is right unchanged (a name, a formula, a quotation kept in its own language). Press again to undo.",
+  "trOmitTip": "Omit in translation: take this paragraph out of the Translation and record it as omitted. Ctrl+Z brings it back.",
+  "trRestoreTip": "Bring back: put the omitted paragraph you clicked in the Original back into the Translation.",
+  "trSameOn": "The paragraph counts as translated as is.",
+  "trSameOff": "The paragraph no longer counts as kept as is.",
+  "trOmitted": "The paragraph is omitted. It shows faded in the Original; to bring it back, click it there and press ↶.",
+  "trOmitMerged": "A merged paragraph cannot be omitted; split it first.",
+  "trNoParagraph": "The cursor is not in a paragraph.",
+  "trRestoreNone": "First click the paragraph to bring back in the Original.",
+  "trRestoreThere": "The Translation already has this paragraph.",
+  "trRestored": "The paragraph is back from the Original.",
+  "trBookTotal": "Translation: %p done",
+  "au_trans": "Translation",
+  "au_transTip": "Work left in the translation",
+  "au_trans_untranslated": "Paragraphs not yet translated: %n",
+  "au_trans_missing": "Paragraphs lost in the Translation (click them in the Original and press ↶): %n"
 }

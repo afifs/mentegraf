@@ -160,6 +160,13 @@ test('progress: as is and omitted count as done; split and merged translations c
   assert.deepStrictEqual(p.same, ['aaaa01'])
 })
 
+test('progress: an omitted mark counts only while the paragraph is really absent (undo, bring back)', () => {
+  const tr = '# H ^hhhh01\n\nOne. ^aaaa01\n\nİki. ^bbbb02\n\nÜç. ^cccc03\n\nFour. ^dddd04\n'
+  const p = T.progress(tr, ORIG, { same: [], omit: ['cccc03'] })
+  assert.deepStrictEqual(p.omitted, [])
+  assert.deepStrictEqual(p.untranslated.map(u => u.id), ['bbbb02', 'cccc03'])
+})
+
 test('omitBlocks: every part of the paragraph goes, with its blank lines; a merged block stays', () => {
   const tr = 'One. ^aaaa01\n\nTwo. ^bbbb02\n\nMore. ^bbbb02-2\n\nThree. ^cccc03\n'
   assert.strictEqual(T.omitBlocks(tr, 'bbbb02'), 'One. ^aaaa01\n\nThree. ^cccc03\n')

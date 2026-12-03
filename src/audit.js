@@ -214,6 +214,24 @@ var Audit = (function () {
           text: L('au_punct_' + r.rule).replace('%n', r.hits.length), done: keyOk(key) })
       })
     }
+    // a translation project: chapters with paragraphs not yet translated, or lost (translation.js)
+    if (chs.length && window.Translation && Translation.active()) {
+      var prog = Translation.progress()
+      chs.forEach(function (ch) {
+        var p = prog[ch.path]
+        if (!p) return
+        if (p.untranslated.length) {
+          var ku = 'tr:u:' + ch.path
+          out.push({ sub: 'trans', key: ku, node: ch.node, group: ch.node, hits: p.untranslated.map(function (h) { return { path: ch.path, line: h.line, col: h.col, len: h.len } }),
+            text: L('au_trans_untranslated').replace('%n', p.untranslated.length), done: keyOk(ku) })
+        }
+        if (p.missing.length) {
+          var km = 'tr:m:' + ch.path
+          out.push({ sub: 'trans', key: km, node: ch.node, group: ch.node, hits: p.missing.map(function (h) { return { path: ch.path, line: h.line, col: h.col, len: 0 } }),
+            text: L('au_trans_missing').replace('%n', p.missing.length), done: keyOk(km) })
+        }
+      })
+    }
     if (chs.length && api() && api().textRepeats) {
       var rp = await api().textRepeats({ only: only, overrides: ov2 })
       if (my !== seq) return items

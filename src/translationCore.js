@@ -258,7 +258,8 @@
       var heading = o.kind === 'heading'
       if (!heading) {
         out.total++
-        if (omit.has(root)) { out.done++; out.omitted.push(root) }
+        // an omitted mark holds only while the paragraph is absent (undo or bring back ends it)
+        if (omit.has(root) && !mine.length) { out.done++; out.omitted.push(root) }
         else if (same.has(root)) { out.done++; out.same.push(root) }
         else if (!mine.length) out.missing.push({ at: lastEnd, id: root })
         else if (mine.length === 1 && mine[0].ids.length === 1 && mine[0].ids[0] === root && norm(bodyOf(mine[0].text)) === norm(bodyOf(o.text))) out.untranslated.push({ from: mine[0].from, to: mine[0].to, id: root })

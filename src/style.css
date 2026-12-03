@@ -503,3 +503,8 @@ body.translation #main.writing #writer{width:100%}
 .wpane-ro .wpane-tb,.wpane-ro .wbtns button:first-child{display:none}
 .wpane-ro .cm-content{cursor:default}
 .cm-line.tr-pair{background:rgba(127,127,127,.09);box-shadow:inset 3px 0 0 var(--accent)}
+.cm-line.tr-untrans{box-shadow:inset 3px 0 0 #b9b4a8}
+.cm-line.tr-same{box-shadow:inset 3px 0 0 #4f8f5e}
+.cm-line.tr-omit{opacity:.45;text-decoration:line-through}
+#wToolbar .tr-cmd{display:none}
+body.translation #wToolbar .tr-cmd{display:inline-block}

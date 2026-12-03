@@ -16,20 +16,24 @@ function test(name, fn) {
 
 // Load translation.js in a sandbox and collect the extension it gives the writer.
 let ext = null, flashed = '', view = null, spellSkip = null
+// one chapter node, as cy gives it
+const chapter = { _d: { fragment: 'manuscript/a.md' }, data(k, v) { if (v === undefined) return this._d[k]; this._d[k] = v }, removeData(k) { delete this._d[k] } }
+const chapters = [chapter]
 const originals = { 'original/manuscript/a.md': 'Bir paragraf. ^abc123\n\nİkinci. ^def456\n' }
 const facet = { of: x => x }
 const ctx = {
-  console, setTimeout: f => f(), WeakMap, Set, Map, L: k => k, TranslationCore: TC,
+  console, setTimeout: f => f(), clearTimeout() {}, WeakMap, Set, Map, L: k => k, TranslationCore: TC,
   CM: {
     EditorState: { transactionFilter: { of: f => ({ txFilter: f }) }, readOnly: EditorState.readOnly },
     EditorView: { atomicRanges: facet, updateListener: facet, domEventHandlers: x => x, scrollIntoView: () => null },
     EditorSelection,
     keymap: facet, ViewPlugin: { fromClass: () => ({}) }, Decoration: { none: null }
   },
-  document: { getElementById: () => ({ classList: { add() {} }, textContent: '' }), body: { classList: { toggle() {} } } },
-  Writer: { addExtension: e => { ext = e }, setSpellSkip: f => { spellSkip = f }, originalText: p => originals[p] || null, spellRefresh() {}, onOpen() {}, viewFor: () => view, mainPath: () => 'manuscript/a.md', flash: t => { flashed = t }, closeOriginal() {} },
+  document: { getElementById: () => ({ classList: { add() {} }, textContent: '', querySelector: () => true }), body: { classList: { toggle() {} } } },
+  Writer: { addExtension: e => { ext = e }, setSpellSkip: f => { spellSkip = f }, originalText: p => originals[p] || null, spellRefresh() {}, onOpen() {}, viewFor: () => view, mainPath: () => 'manuscript/a.md', flash: t => { flashed = t }, closeOriginal() {}, dirtyFragments: () => [] },
   Binder: { isOpen: () => true, get: () => ({ items: [] }) },
-  cy: { getElementById: () => ({ length: 0 }) }
+  cy: { getElementById: () => ({ length: 0 }), nodes: () => ({ forEach: f => chapters.forEach(f) }) },
+  snapshot() {}, setDirty() {}
 }
 ctx.window = ctx
 vm.createContext(ctx)
@@ -127,6 +131,42 @@ test('a translation project is written in the Translation\'s language, whatever 
   assert.strictEqual(ctx.exportSettings.language, 'en')
   assert.strictEqual(ctx.exportSettings.csl, 'apa')
   ctx.Translation.apply('translation', {})
+})
+
+// ───────── part 2: as is, omit, bring back ─────────
+const ORIG = 'Bir. ^aaaa01\n\nİki. ^bbbb02\n\nÜç. ^cccc03\n'
+function chapterWith(doc, pos) { chapter._d = { fragment: 'manuscript/a.md' }; originals['original/manuscript/a.md'] = ORIG; return editor(doc, pos) }
+
+test('as is: the paragraph at the cursor is marked, and unmarked when pressed again', () => {
+  chapterWith('Bir. ^aaaa01\n\nTwo. ^bbbb02\n', 0)
+  ctx.Translation.toggleSame()
+  assert.strictEqual(JSON.stringify(chapter.data('trMarks')), JSON.stringify({ same: ['aaaa01'], omit: [] }))
+  ctx.Translation.toggleSame()
+  assert.strictEqual(chapter.data('trMarks'), undefined)
+})
+
+test('omit: the paragraph and its split-off parts leave the Translation; the omission is recorded', () => {
+  const v = chapterWith('One. ^aaaa01\n\nTwo. ^bbbb02\n\nMore. ^bbbb02-2\n\nThree. ^cccc03\n', 16)
+  ctx.Translation.omit()
+  assert.strictEqual(v.state.doc.toString(), 'One. ^aaaa01\n\nThree. ^cccc03\n')
+  assert.strictEqual(JSON.stringify(chapter.data('trMarks')), JSON.stringify({ same: [], omit: ['bbbb02'] }))
+})
+
+test('omit: a merged paragraph is not omitted', () => {
+  const v = chapterWith('One and two. ^aaaa01 ^bbbb02\n', 2)
+  flashed = ''
+  ctx.Translation.omit()
+  assert.strictEqual(v.state.doc.toString(), 'One and two. ^aaaa01 ^bbbb02\n')
+  assert.strictEqual(flashed, 'trOmitMerged')
+})
+
+test('bring back: the paragraph clicked in the Original returns after the one before it', () => {
+  const v = chapterWith('One. ^aaaa01\n\nThree. ^cccc03\n', 0)
+  const handlers = ext.find(x => x && x.mousedown)
+  const origView = { state: EditorState.create({ doc: ORIG, extensions: [EditorState.readOnly.of(true)] }), posAtCoords: () => ORIG.indexOf('İki'), dispatch() {} }
+  handlers.mousedown({ clientX: 0, clientY: 0 }, origView)
+  ctx.Translation.restore()
+  assert.strictEqual(v.state.doc.toString(), 'One. ^aaaa01\n\nİki. ^bbbb02\n\nThree. ^cccc03\n')
 })
 
 console.log(passed + ' passed' + (process.exitCode ? ', some FAILED' : ''))

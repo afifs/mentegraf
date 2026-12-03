@@ -6,7 +6,7 @@
 // Every block of both texts ends with a hidden id (^abc123, translationCore.js); the paragraph
 // under the cursor in the Translation is paired with its Original paragraph.
 // Ordinary projects never see any of this: apply('') removes it all.
-/* global L, cy, Binder, Writer, TranslationCore */
+/* global L, cy, Binder, Writer, TranslationCore, snapshot, setDirty */
 var Translation = (function () {
   'use strict'
 
@@ -30,10 +30,13 @@ var Translation = (function () {
     }
     if (window.Binder && !Binder.isOpen()) Binder.toggle()
     openFirst()
+    progressAll = {}
+    scheduleProgress()
   }
 
   function bind() {
     bound = true
+    addButtons()
     Writer.onOpen(function (node, path) {
       if (!on) return
       var main = $('main')
@@ -100,6 +103,7 @@ var Translation = (function () {
         pos = line.to + 1
       }
     })
+    stateDecorations(view, ranges)
     if (pairRoot) {
       blocksOf(view.state).forEach(function (b) {
         if (!b.ids.some(function (id) { return TC.rootOf(id) === pairRoot })) return
@@ -107,6 +111,161 @@ var Translation = (function () {
       })
     }
     return { all: CM.Decoration.set(ranges, true), hidden: CM.Decoration.set(hidden, true) }
+  }
+
+  // ───────── paragraph states: translated, as is, omitted, untranslated, missing (part 2) ─────────
+  // "As is" and "omitted" are marks on the chapter node: trMarks { same: [root], omit: [root] }.
+  // An omitted mark holds only while the paragraph is absent (translationCore.progress), so undoing
+  // the omission in the editor, or bringing the paragraph back, ends it by itself.
+
+  function chapterNode(path) {
+    var n = null
+    if (window.cy && path) cy.nodes().forEach(function (x) { if (!n && x.data('fragment') === path) n = x })
+    return n
+  }
+  function marksOf(path) {
+    var n = chapterNode(path), m = (n && n.data('trMarks')) || {}
+    return { same: (m.same || []).slice(), omit: (m.omit || []).slice() }
+  }
+  function setMarks(path, m) {
+    var n = chapterNode(path)
+    if (!n) return
+    if (!m.same.length && !m.omit.length) n.removeData('trMarks')
+    else n.data('trMarks', { same: m.same, omit: m.omit })
+    if (typeof snapshot === 'function') snapshot()
+    if (typeof setDirty === 'function') setDirty(true)
+    marksChanged()
+  }
+  function marksChanged() { refreshPanes(); if (Writer.spellRefresh) Writer.spellRefresh(); scheduleProgress() }
+
+  // The state of the open chapter, computed in the editor (cached per text and marks).
+  var stateCache = new WeakMap()
+  function stateOf(path, transState) {
+    if (!path) return null
+    var orig = Writer.originalText(originalPath(path))
+    if (orig == null) return null
+    var marks = marksOf(path), key = orig.length + '|' + JSON.stringify(marks)
+    var hit = stateCache.get(transState.doc)
+    if (hit && hit.key === key && hit.orig === orig) return hit.value
+    var value = TC.progress(transState.doc.toString(), orig, marks)
+    stateCache.set(transState.doc, { key: key, orig: orig, value: value })
+    return value
+  }
+  function mainState() { var v = Writer.viewFor(Writer.mainPath()); return v ? v.state : null }
+
+  // Line marks: untranslated (grey) and "as is" (green) in the Translation; omitted (faded,
+  // struck through) in the Original.
+  function stateDecorations(view, ranges) {
+    var path = Writer.mainPath(), ms = mainState()
+    if (!path || !ms) return
+    var st = stateOf(path, ms)
+    if (!st) return
+    var doc = view.state.doc
+    function lines(from, to, cls) {
+      var d = CM.Decoration.line({ class: cls })
+      for (var p = from; p <= to;) { var l = doc.lineAt(p); ranges.push(d.range(l.from)); p = l.to + 1 }
+    }
+    if (isTranslation(view)) {
+      st.untranslated.forEach(function (u) { lines(u.from, u.to, 'tr-untrans') })
+      var same = new Set(st.same)
+      blocksOf(view.state).forEach(function (b) { if (b.ids.some(function (id) { return same.has(TC.rootOf(id)) })) lines(b.from, b.to, 'tr-same') })
+    } else if (view.state.readOnly) {
+      var omitted = new Set(st.omitted)
+      blocksOf(view.state).forEach(function (b) { if (b.ids.length && omitted.has(TC.rootOf(b.ids[0]))) lines(b.from, b.to, 'tr-omit') })
+    }
+  }
+
+  function rootAtCursor(view) {
+    var at = blockAt(view.state, view.state.selection.main.head)
+    if (!at || !at.block.ids.length) return null
+    var roots = []
+    at.block.ids.forEach(function (id) { var r = TC.rootOf(id); if (roots.indexOf(r) < 0) roots.push(r) })
+    return roots
+  }
+
+  // As is: the paragraph at the cursor is right as it stands (a name, a formula, a quotation kept
+  // in its own language). Again: no longer.
+  function toggleSame() {
+    var path = Writer.mainPath(), view = Writer.viewFor(path)
+    if (!on || !view) return
+    var roots = rootAtCursor(view)
+    if (!roots) { Writer.flash(L('trNoParagraph')); return }
+    var m = marksOf(path), was = m.same.indexOf(roots[0]) >= 0
+    roots.forEach(function (r) { m.same = m.same.filter(function (x) { return x !== r }); if (!was) m.same.push(r) })
+    setMarks(path, m)
+    Writer.flash(L(was ? 'trSameOff' : 'trSameOn'))
+  }
+
+  // Omit in translation: the paragraph at the cursor (with every part split off it) leaves the
+  // Translation, and the omission is recorded. Ctrl+Z brings it back.
+  function omit() {
+    var path = Writer.mainPath(), view = Writer.viewFor(path)
+    if (!on || !view) return
+    var roots = rootAtCursor(view)
+    if (!roots) { Writer.flash(L('trNoParagraph')); return }
+    if (roots.length > 1) { Writer.flash(L('trOmitMerged')); return }
+    var text = view.state.doc.toString(), next = TC.omitBlocks(text, roots[0])
+    if (next === text) return
+    var at = Math.min(view.state.selection.main.head, next.length)
+    var m = marksOf(path)
+    if (m.omit.indexOf(roots[0]) < 0) m.omit.push(roots[0])
+    view.dispatch({ changes: { from: 0, to: text.length, insert: next }, selection: { anchor: at }, userEvent: 'translation.omit' })
+    setMarks(path, m)
+    Writer.flash(L('trOmitted'))
+  }
+
+  // Bring back: the paragraph chosen in the Original (click it), if the Translation does not have
+  // it, comes back as a copy of the Original, after the paragraph before it.
+  function restore() {
+    var path = Writer.mainPath(), view = Writer.viewFor(path)
+    if (!on || !view) return
+    var orig = Writer.originalText(originalPath(path)), root = pairRoot
+    if (orig == null || !root) { Writer.flash(L('trRestoreNone')); return }
+    if (blocksOf(view.state).some(function (b) { return b.ids.some(function (id) { return TC.rootOf(id) === root }) })) { Writer.flash(L('trRestoreThere')); return }
+    var text = view.state.doc.toString(), next = TC.restoreBlock(text, orig, root)
+    if (next === text) return
+    view.dispatch({ changes: { from: 0, to: text.length, insert: next }, userEvent: 'translation.restore' })
+    marksChanged()
+    reveal(view, root)
+    Writer.flash(L('trRestored'))
+  }
+
+  // The commands on the Translation pane's toolbar (hidden outside translation projects, style.css).
+  function addButtons() {
+    var bar = $('wToolbar')
+    if (!bar || bar.querySelector('.tr-cmd')) return
+    var anchor = bar.querySelector('.wgrow')
+    ;[['same', '≡', 'trSameTip', toggleSame], ['omit', '⊘', 'trOmitTip', omit], ['restore', '↶', 'trRestoreTip', restore]].forEach(function (c) {
+      var b = document.createElement('button')
+      b.className = 'tr-cmd'
+      b.dataset.tr = c[0]
+      b.textContent = c[1]
+      b.title = L(c[2])
+      b.addEventListener('mousedown', function (e) { e.preventDefault() })
+      b.addEventListener('click', function () { c[3]() })
+      bar.insertBefore(b, anchor)
+    })
+  }
+
+  // ───────── progress of every chapter (the main process reads them all) ─────────
+  var progressAll = {}, progressTimer = null
+  function scheduleProgress() { clearTimeout(progressTimer); progressTimer = setTimeout(loadProgress, 400) }
+  async function loadProgress() {
+    if (!on || !window.mentegraf || !window.mentegraf.translationProgress) return
+    var overrides = {}, marks = {}
+    Writer.dirtyFragments().forEach(function (f) { overrides[f.path] = f.text })
+    if (window.cy) cy.nodes().forEach(function (n) { var p = n.data('fragment'); if (p) marks[p] = marksOf(p) })
+    var r = await window.mentegraf.translationProgress({ overrides: overrides, marks: marks })
+    progressAll = (r && r.chapters) || {}
+    if (window.Binder && Binder.render) Binder.render()
+    if (window.Work) { if (Work.schedule) Work.schedule(); else if (Work.refresh) Work.refresh() }
+  }
+  function percent(done, total) { return total ? Math.floor(done * 100 / total) + '%' : '' }
+  function percentFor(path) { var p = progressAll[path]; return p ? percent(p.done, p.total) : '' }
+  function totalLabel() {
+    var d = 0, t = 0
+    Object.keys(progressAll).forEach(function (k) { d += progressAll[k].done; t += progressAll[k].total })
+    return percent(d, t)
   }
 
   var plugin = null
@@ -232,7 +391,10 @@ var Translation = (function () {
         { key: 'Backspace', run: function (v) { return join(v, false) } },
         { key: 'Delete', run: function (v) { return join(v, true) } }
       ]),
-      CM.EditorView.updateListener.of(function (u) { if (u.selectionSet && isTranslation(u.view)) pairFromTranslation(u.state) }),
+      CM.EditorView.updateListener.of(function (u) {
+        if (u.selectionSet && isTranslation(u.view)) pairFromTranslation(u.state)
+        if (u.docChanged && isTranslation(u.view)) scheduleProgress()
+      }),
       CM.EditorView.domEventHandlers({ mousedown: function (e, view) {
         if (!on || !view.state.readOnly) return false
         var pos = view.posAtCoords({ x: e.clientX, y: e.clientY })
@@ -250,13 +412,19 @@ var Translation = (function () {
     var orig = Writer.originalText(originalPath(path))
     if (orig == null) return null
     var hit = untranslatedCache.get(state.doc)
-    if (hit && hit.orig === orig) return hit.ranges
-    var ranges = TC.untranslatedRanges(state.doc.toString(), orig)
-    untranslatedCache.set(state.doc, { orig: orig, ranges: ranges })
+    var mk = JSON.stringify(marksOf(path))
+    if (hit && hit.orig === orig && hit.marks === mk) return hit.ranges
+    // not yet translated, and kept "as is" (in the Original's language on purpose)
+    var st = TC.progress(state.doc.toString(), orig, marksOf(path)), same = new Set(st.same)
+    var ranges = st.untranslated.map(function (u) { return { from: u.from, to: u.to } })
+    blocksOf(state).forEach(function (b) { if (b.ids.some(function (id) { return same.has(TC.rootOf(id)) })) ranges.push({ from: b.from, to: b.to }) })
+    untranslatedCache.set(state.doc, { orig: orig, marks: mk, ranges: ranges })
     return ranges
   }
 
   if (window.Writer && window.CM && TC) { Writer.addExtension(extension()); Writer.setSpellSkip(untranslated) }
 
-  return { apply: apply, active: active, info: function () { return info }, originalPath: originalPath }
+  return { apply: apply, active: active, info: function () { return info }, originalPath: originalPath,
+    toggleSame: toggleSame, omit: omit, restore: restore, marksOf: marksOf,
+    percentFor: percentFor, totalLabel: totalLabel, progress: function () { return progressAll }, refreshProgress: scheduleProgress }
 })()

@@ -207,6 +207,8 @@ var Binder = (function () {
       var inc = it.kind === 'part' ? '<span class="binc bnone"></span>'
         : '<button class="binc' + (it.include === false ? ' off' : '') + '" data-act="include" title="' + esc(L(it.include === false ? 'includeOff' : 'includeOn')) + '"></button>'
       var words = t.target ? fmt(t.words) + ' / ' + fmt(t.target) : t.words ? fmt(t.words) : ''
+      // a translation project shows how far each chapter is instead of its words (translation.js)
+      if (window.Translation && Translation.active()) words = it.kind === 'node' && node(it.node) ? Translation.percentFor(node(it.node).data('fragment')) : ''
       var over = t.target && t.words >= t.target ? ' bdone' : ''
       var syn = it.kind === 'node' && node(it.node) ? node(it.node).data('description') : ''
       html.push('<div class="' + cls + '" draggable="true" data-id="' + esc(it.id) + '" style="padding-left:' + (8 + depth * 16) + 'px"' + (syn ? ' title="' + esc(syn) + '"' : '') + '>' +
@@ -234,7 +236,8 @@ var Binder = (function () {
     $('bEmpty').style.display = data.items.length ? 'none' : 'block'
     var all = { words: 0, target: 0 }
     data.items.forEach(function (it) { var s = totals(it, true); all.words += s.words; all.target += s.target })
-    $('bSum').textContent = L('bookTotal') + ': ' + fmt(all.words) + (all.target ? ' / ' + fmt(all.target) : '') + ' ' + L('words')
+    $('bSum').textContent = window.Translation && Translation.active() ? L('trBookTotal').replace('%p', Translation.totalLabel() || '—')
+      : L('bookTotal') + ': ' + fmt(all.words) + (all.target ? ' / ' + fmt(all.target) : '') + ' ' + L('words')
   }
 
   // ───────── actions ─────────

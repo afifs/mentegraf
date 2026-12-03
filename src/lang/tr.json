@@ -502,5 +502,21 @@
   "cfgDashEn": "Boşluklu kısa çizgi ( – )",
   "cfgDashEm": "Bitişik uzun çizgi (—)",
   "cfgSerial": "Seri virgül",
-  "cfgTitleStops": "Unvanlarda nokta (Dr.)"
+  "cfgTitleStops": "Unvanlarda nokta (Dr.)",
+  "trSameTip": "Olduğu gibi: bu paragraf değiştirilmeden doğru (ad, formül, özgün dilinde bırakılan alıntı). Tekrar basınca geri alınır.",
+  "trOmitTip": "Çeviride atla: bu paragrafı çeviriden çıkar ve atlandı diye kaydet. Ctrl+Z geri getirir.",
+  "trRestoreTip": "Geri getir: Orijinal'de tıkladığınız atlanmış paragrafı çeviriye geri koy.",
+  "trSameOn": "Paragraf olduğu gibi çevrildi sayılıyor.",
+  "trSameOff": "Paragraf artık olduğu gibi sayılmıyor.",
+  "trOmitted": "Paragraf çeviride atlandı. Orijinal'de soluk görünür; geri getirmek için ona tıklayıp ↶ düğmesine basın.",
+  "trOmitMerged": "Birleştirilmiş bir paragraf atlanamaz; önce ayırın.",
+  "trNoParagraph": "İmleç bir paragrafta değil.",
+  "trRestoreNone": "Önce Orijinal'de geri getirilecek paragrafa tıklayın.",
+  "trRestoreThere": "Bu paragraf çeviride zaten var.",
+  "trRestored": "Paragraf Orijinal'den geri getirildi.",
+  "trBookTotal": "Çeviri: %p tamam",
+  "au_trans": "Çeviri",
+  "au_transTip": "Çeviride kalan iş",
+  "au_trans_untranslated": "Çevrilmemiş paragraf: %n",
+  "au_trans_missing": "Çeviride kaybolmuş paragraf (Orijinal'de tıklayıp ↶ ile geri getirin): %n"
 }
