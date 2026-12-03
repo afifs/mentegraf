@@ -47,4 +47,11 @@ test('without a language the check stays Turkish (older callers)', () => {
   assert.ok(r.some(x => x.rule === 'dash'))
 })
 
+test('the -ize roots: Oxford verbs and nouns, never the verbs that are always -ise', () => {
+  const ize = require('../src/languages/en-ize.json')
+  ;['organ', 'real', 'recogn', 'apolog'].forEach(r => assert.ok(ize.verbs.includes(r), r))
+  ;['advert', 'rev', 'exerc', 'comprom', 'surpr', 'superv', 'dev'].forEach(r => assert.ok(!ize.verbs.includes(r), r))
+  assert.ok(ize.nouns.includes('organ') && ize.nouns.includes('real'))
+})
+
 console.log(passed + ' passed' + (process.exitCode ? ', some FAILED' : ''))
