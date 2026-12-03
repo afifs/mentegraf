@@ -8,6 +8,8 @@ const Styles = require('./styles')
 const Compiler = require('./compiler')
 const Obsidian = require('./obsidian')
 const Dictionary = require('./dictionary')
+const TranslationStore = require('./translationStore')
+const TranslationCore = require('./translationCore')
 const UI_TEXT = { tr: require('./lang/tr.json'), en: require('./lang/en.json') }
 
 // Resolve paths
@@ -36,6 +38,9 @@ const MENU_LABELS = {
     saveBtn: 'Kaydet', dontSave: 'Kaydetme', cancel: 'İptal', discard: 'Değişiklikleri at',
     openError: 'Proje açılamadı', obsidianTitle: 'Obsidian kasasına aktar', obsidianDone: 'Notlar yazıldı.', obsidianPick: 'Obsidian kasasını seçin', obsidianCounts: 'Yeni: %c · güncellenen: %u · değişmeyen: %s', obsidianOrphans: 'Haritada artık olmayan %n not olduğu gibi bırakıldı.', obsidianNoFolder: 'Kasada kitabın klasörü bulunamadı: %f', obsidianImport: 'Obsidian\'dan al…', saveError: 'Proje kaydedilemedi',
     newProjectTitle: 'Yeni proje klasörü', newProjectName: 'Yeni Proje', createBtn: 'Oluştur',
+    newTranslation: 'Yeni çeviri projesi…', trFrom: 'Orijinal nereden gelsin?', trFromDetail: 'Orijinal yalnızca okunur; ona hiçbir şey yazılmaz. Çeviri projesinde orijinalin bir kopyası tutulur.', trFromProject: 'Mentegraf projesi', trFromMarkdown: 'Markdown dosyası', cancel: 'Vazgeç',
+    trPickProject: 'Orijinal Mentegraf projesinin klasörünü seçin', trPickMarkdown: 'Orijinal Markdown dosyasını seçin', trNotProject: 'Bu klasörde bir Mentegraf projesi yok.',
+    trLevel: 'Bölümler hangi başlık düzeyinde başlıyor?', trLevelDetail: 'Bir üst düzeydeki başlıklar kısım olur. Belgedeki en üst düzey: %l', trOrigLang: 'Orijinalin dili?', trTargetLang: 'Çevirinin dili?', trNewName: 'Çeviri', trError: 'Çeviri projesi kurulamadı', trPreTitle: 'Ön metin', trWarnings: 'Uyarılar', trMissingText: 'Metni bulunamadı: %f', trPictures: 'Resimler kopyalanmadı, elle eklenmeli: %f', trSame: 'Orijinal ile çeviri aynı dilde olamaz.',
     notEmpty: 'Bu adla dolu bir klasör zaten var. Başka bir ad seçin.',
     notFolder: 'Bu adla bir dosya zaten var. Başka bir ad seçin.',
     convertTitle: 'Eski proje biçimi',
@@ -70,6 +75,9 @@ const MENU_LABELS = {
     saveBtn: 'Save', dontSave: "Don't Save", cancel: 'Cancel', discard: 'Discard changes',
     openError: 'Could not open project', obsidianTitle: 'Export to an Obsidian vault', obsidianDone: 'Notes written.', obsidianPick: 'Choose the Obsidian vault', obsidianCounts: 'New: %c · updated: %u · unchanged: %s', obsidianOrphans: '%n notes of nodes no longer in the map were left as they are.', obsidianNoFolder: 'The book\'s folder was not found in the vault: %f', obsidianImport: 'Bring back from Obsidian…', saveError: 'Could not save project',
     newProjectTitle: 'New project folder', newProjectName: 'New Project', createBtn: 'Create',
+    newTranslation: 'New Translation Project…', trFrom: 'Where does the Original come from?', trFromDetail: 'The Original is only read; nothing is written to it. The translation project keeps a copy of it.', trFromProject: 'Mentegraf project', trFromMarkdown: 'Markdown file', cancel: 'Cancel',
+    trPickProject: 'Choose the folder of the Original Mentegraf project', trPickMarkdown: 'Choose the Original Markdown file', trNotProject: 'There is no Mentegraf project in this folder.',
+    trLevel: 'At which heading level do chapters begin?', trLevelDetail: 'Headings one level up become parts. Top level in the document: %l', trOrigLang: 'Language of the Original?', trTargetLang: 'Language of the Translation?', trNewName: 'Translation', trError: 'The translation project could not be made', trPreTitle: 'Front matter', trWarnings: 'Warnings', trMissingText: 'Text not found: %f', trPictures: 'Pictures were not copied, add them by hand: %f', trSame: 'The Original and the Translation cannot be in the same language.',
     notEmpty: 'A folder with this name already exists and is not empty. Choose another name.',
     notFolder: 'A file with this name already exists. Choose another name.',
     convertTitle: 'Older project format',
@@ -585,12 +593,12 @@ function newProject() {
 }
 
 // Ask for a name; the project becomes a folder of that name. Returns the folder or null.
-async function chooseNewProjectDir() {
+async function chooseNewProjectDir(near, name) {
   const L = labels()
   for (;;) {
     const result = await dialog.showSaveDialog(mainWindow, {
       title: L.newProjectTitle, buttonLabel: L.createBtn,
-      defaultPath: path.join(currentDir ? path.dirname(currentDir) : app.getPath('documents'), L.newProjectName),
+      defaultPath: path.join(near || (currentDir ? path.dirname(currentDir) : app.getPath('documents')), name || L.newProjectName),
       properties: ['createDirectory', 'showOverwriteConfirmation']
     })
     if (result.canceled || !result.filePath) return null
@@ -598,6 +606,58 @@ async function chooseNewProjectDir() {
     const problem = ProjectStore.checkNewProjectDir(dir)
     if (!problem) return dir
     dialog.showErrorBox(L.saveError, path.basename(dir) + '\n\n' + (problem === 'not-a-folder' ? L.notFolder : L.notEmpty))
+  }
+}
+
+// File → New Translation Project: a project of its own that translates an Original (a Mentegraf
+// project or a Markdown file). The Original is only read (translationStore.js).
+async function newTranslationProject() {
+  const L = labels()
+  if (!confirmDiscard()) return
+  const ask = async (message, buttons, detail) => {
+    const r = await dialog.showMessageBox(mainWindow, { type: 'question', message, detail: detail || '', buttons: buttons.concat([L.cancel]), cancelId: buttons.length, noLink: true })
+    return r.response >= buttons.length ? -1 : r.response
+  }
+  const from = await ask(L.trFrom, [L.trFromProject, L.trFromMarkdown], L.trFromDetail)
+  if (from < 0) return
+  let source = null, opts = {}
+  if (from === 0) {
+    const r = await dialog.showOpenDialog(mainWindow, { title: L.trPickProject, properties: ['openDirectory'] })
+    if (r.canceled || !r.filePaths[0]) return
+    source = r.filePaths[0]
+    if (!ProjectStore.isProjectDir(source)) { dialog.showErrorBox(L.trError, source + '\n\n' + L.trNotProject); return }
+    let origLang = 'tr'
+    try { origLang = ProjectStore.readProject(source).project.lang || 'tr' } catch (e) { dialog.showErrorBox(L.trError, e.message); return }
+    opts.targetLang = origLang === 'en' ? 'tr' : 'en'
+  } else {
+    const r = await dialog.showOpenDialog(mainWindow, { title: L.trPickMarkdown, properties: ['openFile'], filters: [{ name: 'Markdown', extensions: ['md', 'markdown', 'txt'] }] })
+    if (r.canceled || !r.filePaths[0]) return
+    source = r.filePaths[0]
+    let md = ''
+    try { md = fs.readFileSync(source, 'utf8') } catch (e) { dialog.showErrorBox(L.trError, e.message); return }
+    const top = TranslationCore.topHeadingLevel(md)
+    const level = await ask(L.trLevel, ['#', '##', '###'], L.trLevelDetail.replace('%l', '#'.repeat(top)))
+    if (level < 0) return
+    const ORIG = ['en', 'tr', 'de', 'fr']
+    const o = await ask(L.trOrigLang, ['English', 'Türkçe', 'Deutsch', 'Français'])
+    if (o < 0) return
+    const t = await ask(L.trTargetLang, ['Türkçe', 'English'])
+    if (t < 0) return
+    opts = { level: level + 1, originalLang: ORIG[o], targetLang: ['tr', 'en'][t], preTitle: L.trPreTitle }
+    if (opts.originalLang === opts.targetLang) { dialog.showErrorBox(L.trError, L.trSame); return }
+  }
+  const name = path.basename(source).replace(/\.\w+$/, '') + ' - ' + L.trNewName + ' (' + opts.targetLang.toUpperCase() + ')'
+  const dir = await chooseNewProjectDir(path.dirname(source), name)
+  if (!dir) return
+  let res
+  try { res = from === 0 ? TranslationStore.fromProject(source, dir, opts) : TranslationStore.fromMarkdown(source, dir, opts) } catch (e) {
+    dialog.showErrorBox(L.trError, path.basename(dir) + '\n\n' + e.message)
+    return
+  }
+  loadDir(dir)
+  if (res.warnings.length) {
+    const lines = res.warnings.map(w => (w.kind === 'pictures' ? L.trPictures : L.trMissingText).replace('%f', w.file))
+    dialog.showMessageBox(mainWindow, { type: 'warning', message: L.trWarnings, detail: lines.join('\n') })
   }
 }
 
@@ -686,6 +746,7 @@ function buildMenu() {
       label: L.file,
       submenu: [
         { label: L.newProject, accelerator: 'CmdOrCtrl+N', click: newProject },
+        { label: L.newTranslation, click: () => { void newTranslationProject() } },
         { label: L.open, accelerator: 'CmdOrCtrl+O', click: openFile },
         { label: L.save, accelerator: 'CmdOrCtrl+S', click: () => mainWindow.webContents.send('menu-action', 'save') },
         { label: L.saveAs, accelerator: 'CmdOrCtrl+Shift+S', click: saveFileAs },
