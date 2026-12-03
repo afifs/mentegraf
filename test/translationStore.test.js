@@ -69,7 +69,7 @@ test('fromProject: a translation project of the book, chapters in plan order, le
   assert.deepStrictEqual(p.elements.nodes.map(n => n.data.id).sort(), ['c1', 'c2'])
   assert.strictEqual(p.elements.nodes.find(n => n.data.id === 'c1').data.fragment, 'manuscript/giris.md')
   assert.strictEqual(p.elements.nodes.find(n => n.data.id === 'c1').data.status, 'idea')
-  assert.deepStrictEqual(p.config.export, { csl: 'apa' })
+  assert.deepStrictEqual(p.config.export, { csl: 'apa', language: 'en' }, 'the book language is the Translation\'s')
   assert.ok(fs.existsSync(path.join(dir, 'assets', 'x.png')), 'pictures copied')
 })
 
@@ -124,6 +124,7 @@ test('fromMarkdown: chapters at the chosen level, parts above, text before the f
   assert.ok(T.blocks(read(dir, frag)).every(b => b.ids.length === 1))
   const info = JSON.parse(read(dir, 'original/original.json'))
   assert.strictEqual(info.origin.kind, 'markdown')
+  assert.strictEqual(p.config.export.language, 'tr')
   assert.strictEqual(info.origin.level, 2)
 })
 

@@ -121,4 +121,12 @@ test('the spell check leaves out paragraphs not yet translated, and only in the 
   assert.strictEqual(spellSkip(state, 'manuscript/b.md'), null)
 })
 
+test('a translation project is written in the Translation\'s language, whatever its settings say', () => {
+  ctx.exportSettings = { language: 'tr', csl: 'apa' }
+  ctx.Translation.apply('translation', { originalLang: 'tr', targetLang: 'en' })
+  assert.strictEqual(ctx.exportSettings.language, 'en')
+  assert.strictEqual(ctx.exportSettings.csl, 'apa')
+  ctx.Translation.apply('translation', {})
+})
+
 console.log(passed + ' passed' + (process.exitCode ? ', some FAILED' : ''))

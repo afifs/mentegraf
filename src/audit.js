@@ -198,7 +198,9 @@ var Audit = (function () {
           text: g.forms.map(function (f) { return L('au_style_' + f.style) + ' ' + quote(f.form) + ' ' + L('au_times').replace('%n', f.n) }).join(' · '), done: keyOk(g.key) })
       })
     }
-    if (chs.length && api() && api().textPunctuation && (window.curLang || 'tr') === 'tr') {
+    // TDK punctuation: for books written in Turkish (the book's language, not the menus')
+    var bookLang = window.Spell && Spell.language ? Spell.language() : (window.curLang || 'tr')
+    if (chs.length && api() && api().textPunctuation && bookLang === 'tr') {
       var pu = await api().textPunctuation({ only: only, overrides: ov2 })
       if (my !== seq) return items
       ;((pu && pu.rules) || []).forEach(function (r) {

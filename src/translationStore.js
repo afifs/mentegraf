@@ -99,7 +99,8 @@ function fromProject(originalDir, dir, opts) {
     config: {
       categories: cfg.categories && cfg.categories.length ? cfg.categories : DEFAULT_TYPES,
       connectionTypes: cfg.connectionTypes && cfg.connectionTypes.length ? cfg.connectionTypes : DEFAULT_CONNECTIONS,
-      nodeSizing: true, settings: {}, export: cfg.export && typeof cfg.export === 'object' ? cfg.export : {}
+      // the Original's export settings, but the book is in the Translation's language
+      nodeSizing: true, settings: {}, export: Object.assign({}, cfg.export && typeof cfg.export === 'object' ? cfg.export : {}, { language: opts.targetLang || 'en' })
     },
     elements: { nodes, edges: [] },
     manuscript: { title, items }
@@ -143,7 +144,7 @@ function fromMarkdown(mdFile, dir, opts) {
     version: ProjectFormat.CURRENT_VERSION, app: 'Mentegraf', lang: opts.targetLang || 'tr',
     kind: 'translation',
     translation: { originalLang: opts.originalLang || 'en', targetLang: opts.targetLang || 'tr', originalTitle: title },
-    config: { categories: DEFAULT_TYPES, connectionTypes: DEFAULT_CONNECTIONS, nodeSizing: true, settings: {}, export: {} },
+    config: { categories: DEFAULT_TYPES, connectionTypes: DEFAULT_CONNECTIONS, nodeSizing: true, settings: {}, export: { language: opts.targetLang || 'tr' } },
     elements: { nodes, edges: [] },
     manuscript: { title, items }
   }

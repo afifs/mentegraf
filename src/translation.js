@@ -22,6 +22,12 @@ var Translation = (function () {
     document.body.classList.toggle('translation', on)
     if (!bound) bind()
     if (!on) { if (window.Writer) Writer.closeOriginal(); return }
+    // The book is in the Translation's language: spelling, checks and export follow it (projects
+    // made before this rule kept the Original's language in their settings).
+    if (info.targetLang && window.exportSettings && exportSettings.language !== info.targetLang) {
+      exportSettings.language = info.targetLang
+      if (window.Spell) Spell.apply()
+    }
     if (window.Binder && !Binder.isOpen()) Binder.toggle()
     openFirst()
   }
