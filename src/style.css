@@ -493,3 +493,12 @@ node.multi-sel{border-width:3;border-color:#c5a05e;border-opacity:1;border-style
 body.wwin{display:block;height:100vh;background:var(--bg2)}
 body.wwin .wpane{height:100vh}
 .wpane-tb .tb-hl{color:#e0b800;font-weight:700}
+
+/* ───────── translation projects (translation.js): no map, Original | Translation ───────── */
+body.translation #cy,body.translation #addBtn,body.translation #altHint,body.translation #panel,body.translation #typeFilters,body.translation #topbar .sw{display:none!important}
+body.translation #b_classes,body.translation #ltool button[onclick="addNodeFree()"],body.translation #ltool button[onclick="delSel()"],body.translation #ltool button[onclick="doLayout()"],body.translation #ltool button[onclick^="cy.fit"],body.translation #ltool button[onclick="openZoteroImport()"],body.translation #ltool button[onclick^="document.getElementById('importInput')"]{display:none}
+body.translation #wToolbar button[data-cmd="argue"],body.translation #writer .wh button[data-act="beside"],body.translation #qKinds button:not([data-kind="audit"]){display:none}
+body.translation #main.writing #writer{width:100%}
+.wpane-ro{border-left:none;border-right:2px solid var(--border)}
+.wpane-ro .wpane-tb,.wpane-ro .wbtns button:first-child{display:none}
+.wpane-ro .cm-content{cursor:default}

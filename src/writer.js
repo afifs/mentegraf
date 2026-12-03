@@ -36,6 +36,11 @@ var Writer = (function () {
   var spellGen = 0             // bumped whenever spellCache is emptied
   var spellVer = 0             // bumped when the language, the word lists or the dictionaries change
   var spellComp = null     // its extension is always extensions[0]
+  // Extensions added from outside (translation.js), in a compartment of their own, placed before
+  // the editor's own key bindings so that their keys win.
+  var extraComp = null, extra = []
+  var openHooks = []        // fn(node, path) after a node's text is shown in the main pane
+  var originals = {}        // path -> read-only state of an Original text (translation projects)
 
   function api() { return window.mentegraf }
   function $(id) { return document.getElementById(id) }
@@ -93,8 +98,10 @@ var Writer = (function () {
       '.cm-pid-arg::after': { content: 'attr(data-arg)', marginLeft: '4px', padding: '0 5px', borderRadius: '8px', background: 'rgba(192,104,63,0.14)', color: '#a0532f', fontFamily: "'DM Sans', sans-serif", fontSize: '11px' }
     })
     spellComp = new CM.Compartment()
+    extraComp = new CM.Compartment()
     extensions = [
       spellComp.of(spellAttrs()),
+      extraComp.of(extra),
       CM.history(),
       CM.drawSelection(),
       CM.EditorView.lineWrapping,
@@ -970,6 +977,7 @@ var Writer = (function () {
     updateStatus()
     if (previewOn) renderPreview()
     else if (!keepFocus) view.focus()
+    openHooks.forEach(function (fn) { try { fn(node, path) } catch (e) { console.warn(e) } })
   }
 
   function close() {
@@ -1103,6 +1111,50 @@ var Writer = (function () {
     main.classList.add('writer-split')
     mountPane(p, ed, document, node, path)
     return true
+  }
+
+  // A text that is only read (the Original of a translation project), in the pane beside the
+  // main one, to its left. It is never saved: it is not in `buffers`.
+  async function openOriginal(path, title) {
+    build()
+    if (!api()) return false
+    var old = panes.filter(function (x) { return x.kind === 'side' })[0]
+    if (old && old.readOnly && old.current && old.current.path === path) { setPaneTitle(old, title); return true }
+    if (!originals[path]) {
+      var r = await api().fragmentRead(path)
+      if (r.error || !r.exists) { flash(L('originalMissing').replace('%s', path)); if (old && old.readOnly) closePane(old); return false }
+      originals[path] = CM.EditorState.create({ doc: r.text, extensions: [extensions, CM.EditorState.readOnly.of(true), CM.EditorView.editable.of(false)] })
+    }
+    old = panes.filter(function (x) { return x.kind === 'side' })[0]
+    if (old) closePane(old)
+    var p = { kind: 'side', doc: document, readOnly: true }
+    var ed = paneDom(p, document)
+    p.el.classList.add('wpane-ro')
+    var body = $('wBody')
+    body.insertBefore(p.el, body.firstChild)
+    var main = $('main')
+    if (!main.classList.contains('writing')) openPane()
+    main.classList.add('writer-split')
+    syncCurrent()
+    p.current = { nodeId: null, path: path }
+    p.view = new CM.EditorView({ state: originals[path], parent: ed, root: document })
+    panes.push(p)
+    setPaneTitle(p, title)
+    if (p.pathEl) p.pathEl.textContent = ''
+    return true
+  }
+
+  function closeOriginal() { panes.filter(function (x) { return x.readOnly }).forEach(function (p) { closePane(p) }) }
+
+  // Add an editor extension to every text, open or not (translation.js).
+  function addExtension(ext) {
+    extra = extra.concat([ext])
+    if (!extraComp) return
+    var effect = extraComp.reconfigure(extra)
+    panes.forEach(function (p) { try { p.view.dispatch({ effects: effect }) } catch (e) { /* closed */ } })
+    syncCurrent()
+    Object.keys(buffers).forEach(function (k) { buffers[k].state = buffers[k].state.update({ effects: effect }).state })
+    Object.keys(originals).forEach(function (k) { originals[k] = originals[k].update({ effects: effect }).state })
   }
 
   // Open a node's text in a window of its own (for a second screen).
@@ -1366,6 +1418,7 @@ var Writer = (function () {
       if (b) b.classList.remove('on')
     }
     buffers = {}
+    originals = {}
     lastWritten = {}
     if (view) { loading = true; view.setState(makeState('')); loading = false }
     bindCy()
@@ -1387,7 +1440,12 @@ var Writer = (function () {
   }
 
   return {
-    openBeside: openBeside, openInWindow: openInWindow, sideMenu: sideMenu, detachMain: detachMain, panes: function () { return panes.map(function (p) { return { kind: p.kind, path: p.current && p.current.path } }) },
+    openBeside: openBeside, openInWindow: openInWindow, openOriginal: openOriginal, closeOriginal: closeOriginal, addExtension: addExtension,
+    onOpen: function (fn) { openHooks.push(fn) },
+    // The view of the pane showing `path` (null if none): translation.js pairs paragraphs across panes.
+    viewFor: function (path) { var p = paneShowing(path); return p ? p.view : null },
+    mainPath: function () { return primary && primary.current ? primary.current.path : null },
+    sideMenu: sideMenu, detachMain: detachMain, panes: function () { return panes.map(function (p) { return { kind: p.kind, path: p.current && p.current.path } }) },
     init: init, reset: reset, openForNode: openForNode, close: close, toggleFull: toggleFull, run: run, togglePreview: togglePreview, exportDocx: exportDocx,
     updatePanel: updatePanel, dirtyFragments: dirtyFragments, willSave: willSave, markSaved: markSaved,
     hasUnsaved: hasUnsaved, loadRecovered: loadRecovered, handleMenu: handleMenu, setSpellcheck: setSpellcheck, spellRefresh: spellRefresh,

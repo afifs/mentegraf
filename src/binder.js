@@ -579,7 +579,7 @@ var Binder = (function () {
 
   return {
     indent: indent, outdent: outdent, compileMenu: compileMenu, compile: compile, compileItems: compileItems,
-    init: init, load: load, get: get, render: render, toggle: toggle, refreshCounts: refreshCounts, textChanged: textChanged,
+    init: init, load: load, get: get, render: render, toggle: toggle, isOpen: isOpen, refreshCounts: refreshCounts, textChanged: textChanged,
     addPart: addPart, addChapter: addChapter, addSelected: addSelected, updatePanel: updatePanel,
     _move: move, _find: find
   }

@@ -482,5 +482,9 @@
   "tplError": "Şablon kaydedilemedi.",
   "tplHelp": "Yeni bir metin, türünün şablonuyla başlar. Yer tutucular: {{ad}} düğümün adı, {{açıklama}} açıklaması, {{tarih}} bugünün tarihi, {{imleç}} imlecin duracağı yer. Şablonlar projede .mentegraf/templates klasöründe durur.",
   "ptplTitle": "Ne yazıyorsunuz?",
-  "ptplNote": "Seçtiğiniz şablon kitap planını, birkaç başlangıç düğümünü, kategori ağacını ve metin şablonlarını getirir; hepsini sonra değiştirebilirsiniz. Esc: boş harita."
+  "ptplNote": "Seçtiğiniz şablon kitap planını, birkaç başlangıç düğümünü, kategori ağacını ve metin şablonlarını getirir; hepsini sonra değiştirebilirsiniz. Esc: boş harita.",
+  "trOriginal": "Orijinal",
+  "trTranslation": "Çeviri",
+  "originalMissing": "Orijinal metin bulunamadı: %s",
+  "trIdKept": "Paragraf kimliği silinemez. Paragrafın içeriğini silebilirsiniz; paragrafın kendisini silmek iş listesinden yapılacak."
 }
