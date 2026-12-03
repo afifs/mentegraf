@@ -152,7 +152,7 @@ var Audit = (function () {
     if (chs.length && api() && api().textSearch) {
       var ov = {}
       if (window.Writer && Writer.dirtyFragments) Writer.dirtyFragments().forEach(function (f) { ov[f.path] = f.text })
-      var mr = await api().textSearch('{.mark}', { only: chs.map(function (c) { return c.path }), overrides: ov })
+      var mr = await api().textSearch('{.mark}', { only: chs.map(function (c) { return c.path }), overrides: ov, skipUntranslated: true })
       if (my !== seq) return items
       ;((mr && mr.files) || []).forEach(function (f) {
         var c = byPath[f.path]
@@ -234,7 +234,7 @@ var Audit = (function () {
     if (it.sub === 'term' && !it.hits && api() && api().textSearch) {
       var only = chapters().map(function (c) { return c.path }), hits = []
       for (var i = 0; i < it.terms.length; i++) {
-        var r = await api().textSearch(it.terms[i], { only: only })
+        var r = await api().textSearch(it.terms[i], { only: only, skipUntranslated: true })
         ;((r && r.files) || []).forEach(function (f) { f.hits.forEach(function (h) { hits.push({ path: f.path, line: h.line, col: h.col, len: h.len }) }) })
       }
       var order = {}; chapters().forEach(function (c) { order[c.path] = c.order })
@@ -258,7 +258,7 @@ var Audit = (function () {
       return true
     }
     if (it.sub !== 'early' || !it.path || !api() || !api().textSearch) return false
-    var r = await api().textSearch(it.word, { only: [it.path] })
+    var r = await api().textSearch(it.word, { only: [it.path], skipUntranslated: true })
     var f = r && r.files && r.files[0], h = f && f.hits && f.hits[0]
     await Writer.openForNode(it.group, { focus: true })
     if (h) Writer.reveal(h.line, h.col, h.len)

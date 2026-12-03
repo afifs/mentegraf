@@ -206,7 +206,33 @@
     return withIds(words, order.map(function (r) { return best[r] }))
   }
 
+  function norm(s) { return String(s || '').replace(/\s+/g, ' ').trim() }
+
+  // Blocks of a Translation text that are still their Original (same id, same words): not yet
+  // translated. [{ from, to }]. A split-off part (^abc123-2) or a merged block is translated work.
+  function untranslatedRanges(text, originalText) {
+    var orig = {}
+    blocks(originalText).forEach(function (b) { if (b.ids.length === 1) orig[b.ids[0]] = norm(bodyOf(b.text)) })
+    return blocks(text).filter(function (b) {
+      if (b.ids.length !== 1 || rootOf(b.ids[0]) !== b.ids[0] || !(b.ids[0] in orig)) return false
+      var body = norm(bodyOf(b.text))
+      return !!body && body === orig[b.ids[0]]
+    }).map(function (b) { return { from: b.from, to: b.to } })
+  }
+
+  // The text with its untranslated blocks blanked with spaces: same length, same lines, so that
+  // places found in it (line, column) are places in the text.
+  function maskUntranslated(text, originalText) {
+    text = String(text || '')
+    var out = text
+    untranslatedRanges(text, originalText).forEach(function (r) {
+      out = out.slice(0, r.from) + text.slice(r.from, r.to).replace(/[^\r\n]/g, ' ') + out.slice(r.to)
+    })
+    return out
+  }
+
   return {
+    untranslatedRanges: untranslatedRanges, maskUntranslated: maskUntranslated,
     ID_RE_SRC: ID_RE_SRC,
     bodyOf: bodyOf, splitBlock: splitBlock, mergeBlocks: mergeBlocks, nextSuffix: nextSuffix,
     blocks: blocks,

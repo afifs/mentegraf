@@ -127,4 +127,26 @@ test('fromMarkdown: chapters at the chosen level, parts above, text before the f
   assert.strictEqual(info.origin.level, 2)
 })
 
+test('checks over the texts skip paragraphs not yet translated', () => {
+  const orig = original(), dir = path.join(tmp(), 'Book')
+  TS.fromProject(orig, dir, { targetLang: 'en' })
+  const rel = 'manuscript/giris.md'
+  const text = read(dir, rel).replace('İkinci paragraf.', 'Second paragraph.')
+  fs.writeFileSync(path.join(dir, rel), text)
+  const c = Store.mentionCounts(dir, ['İlk paragraf', 'Second paragraph']).counts
+  assert.ok(!c['İlk paragraf'], 'untranslated text is not counted')
+  assert.strictEqual(c['Second paragraph'][rel], 1)
+  const all = Store.searchTexts(dir, 'İlk paragraf')
+  const skip = Store.searchTexts(dir, 'İlk paragraf', { skipUntranslated: true })
+  assert.ok(JSON.stringify(all).includes(rel), 'the text search still finds it')
+  assert.ok(!JSON.stringify(skip).includes(rel), 'checks do not')
+  const rep = Store.punctuationIssues(dir, {})
+  assert.ok(Array.isArray(rep) || typeof rep === 'object')
+})
+
+test('ordinary projects: checks see every paragraph', () => {
+  const orig = original()
+  assert.ok(Store.mentionCounts(orig, ['İlk paragraf']).counts['İlk paragraf'])
+})
+
 console.log(passed + ' passed' + (process.exitCode ? ', some FAILED' : ''))

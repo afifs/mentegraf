@@ -33,7 +33,8 @@ var Translation = (function () {
       var main = $('main')
       main.classList.add('writer-full')
       $('wTitle').textContent = L('trTranslation') + ': ' + (node.data('label') || '')
-      Writer.openOriginal(originalPath(path), L('trOriginal') + ': ' + (node.data('label') || ''))
+      // once the Original is there, the spell check can leave out what is not yet translated
+      Promise.resolve(Writer.openOriginal(originalPath(path), L('trOriginal') + ': ' + (node.data('label') || ''))).then(function () { Writer.spellRefresh() })
     })
   }
 
@@ -235,7 +236,21 @@ var Translation = (function () {
     ]
   }
 
-  if (window.Writer && window.CM && TC) Writer.addExtension(extension())
+  // Paragraphs not yet translated (still their Original) are in the Original's language: the
+  // spell check of the Translation leaves them alone.
+  var untranslatedCache = new WeakMap()
+  function untranslated(state, path) {
+    if (!on || !path || /^original\//.test(path)) return null
+    var orig = Writer.originalText(originalPath(path))
+    if (orig == null) return null
+    var hit = untranslatedCache.get(state.doc)
+    if (hit && hit.orig === orig) return hit.ranges
+    var ranges = TC.untranslatedRanges(state.doc.toString(), orig)
+    untranslatedCache.set(state.doc, { orig: orig, ranges: ranges })
+    return ranges
+  }
+
+  if (window.Writer && window.CM && TC) { Writer.addExtension(extension()); Writer.setSpellSkip(untranslated) }
 
   return { apply: apply, active: active, info: function () { return info }, originalPath: originalPath }
 })()

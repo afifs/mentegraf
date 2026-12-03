@@ -41,6 +41,7 @@ var Writer = (function () {
   var extraComp = null, extra = []
   var openHooks = []        // fn(node, path) after a node's text is shown in the main pane
   var originals = {}        // path -> read-only state of an Original text (translation projects)
+  var spellSkip = null      // fn(state, path) -> [{ from, to }] not to spell-check (translation.js)
 
   function api() { return window.mentegraf }
   function $(id) { return document.getElementById(id) }
@@ -826,10 +827,12 @@ var Writer = (function () {
       var doc = v.state.doc, ranges = []
       var last = v.visibleRanges.length ? doc.lineAt(v.visibleRanges[v.visibleRanges.length - 1].to).number : 0
       var skip = skippedLines(doc, last)
+      var pane = paneOfView(v), off = spellSkip && pane && pane.current ? spellSkip(v.state, pane.current.path) || [] : []
+      function offAt(at) { for (var i = 0; i < off.length; i++) if (at >= off[i].from && at < off[i].to) return true; return false }
       v.visibleRanges.forEach(function (r) {
         for (var pos = r.from; pos <= r.to;) {
           var l = doc.lineAt(pos)
-          if (!skip[l.number]) proseWords(l.text).forEach(function (w) { if (misspelled(w.word)) ranges.push(mark.range(l.from + w.from, l.from + w.to)) })
+          if (!skip[l.number]) proseWords(l.text).forEach(function (w) { if (!offAt(l.from + w.from) && misspelled(w.word)) ranges.push(mark.range(l.from + w.from, l.from + w.to)) })
           pos = l.to + 1
         }
       })
@@ -1444,6 +1447,10 @@ var Writer = (function () {
   return {
     openBeside: openBeside, openInWindow: openInWindow, openOriginal: openOriginal, closeOriginal: closeOriginal, addExtension: addExtension,
     onOpen: function (fn) { openHooks.push(fn) },
+    // Parts of a text the spell check leaves alone (translation.js: paragraphs not yet translated).
+    setSpellSkip: function (fn) { spellSkip = fn; spellRefresh() },
+    // An Original text already loaded (translation projects), or null.
+    originalText: function (path) { return originals[path] ? originals[path].doc.toString() : null },
     // The view of the pane showing `path` (null if none): translation.js pairs paragraphs across panes.
     viewFor: function (path) { var p = paneShowing(path); return p ? p.view : null },
     mainPath: function () { return primary && primary.current ? primary.current.path : null },

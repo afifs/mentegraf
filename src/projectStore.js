@@ -17,6 +17,7 @@ const fs = require('fs')
 const path = require('path')
 const ProjectFormat = require('./projectFormat')
 const Dictionary = require('./dictionary')
+const TranslationCore = require('./translationCore')
 
 const MANIFEST = 'project.mentegraf'
 const FORMAT = '3.0'
@@ -500,6 +501,21 @@ function foldChar(ch) {
 function foldText(s) { let out = ''; for (let i = 0; i < s.length; i++) out += foldChar(s[i]); return out }
 
 // All .md files under manuscript/ and notes/, as project-relative paths.
+// A translation project (translationStore.js)? Its checks leave out paragraphs not yet translated.
+function isTranslationDir(dir) {
+  if (!dir) return false
+  try { return JSON.parse(readOrNull(manifestPath(dir)) || '{}').kind === 'translation' } catch (e) { return false }
+}
+
+// A text as the checks see it: in a translation project its untranslated paragraphs (still the
+// same as the Original in original/) are blanked, keeping lines and columns.
+function forChecks(dir, rel, text, translation) {
+  if (!translation || text == null) return text
+  let orig = null
+  try { orig = readOrNull(path.join(dir, 'original', rel)) } catch (e) { orig = null }
+  return orig == null ? text : TranslationCore.maskUntranslated(text, orig)
+}
+
 function listTexts(dir) {
   const out = []
   const walk = (abs, rel, depth) => {
@@ -531,10 +547,12 @@ function mentionCounts(dir, terms, opts) {
   })
   const counts = {}
   const letter = /[\p{L}\p{N}]/u
+  const translation = isTranslationDir(dir)
   paths.forEach(rel => {
     let text = typeof overrides[rel] === 'string' ? overrides[rel] : null
     if (text == null && dir) { try { const r = readFragment(dir, rel); text = r.exists ? r.text : null } catch (e) { text = null } }
     if (text == null) return
+    text = forChecks(dir, rel, text, translation)
     text = text.replace(/\r\n?/g, '\n').replace(/^---\n[\s\S]*?\n---\n/, '')
     const f = foldText(text)
     wanted.forEach(w => {
@@ -603,10 +621,12 @@ function searchTexts(dir, query, opts) {
   const limit = opts.limit || 300
   const files = []
   let total = 0, truncated = false
+  const skip = !!opts.skipUntranslated && isTranslationDir(dir)     // the checks ask for this, not the search box
   paths.forEach(rel => {
     let text = typeof overrides[rel] === 'string' ? overrides[rel] : null
     if (text == null && dir) { try { const r = readFragment(dir, rel); text = r.exists ? r.text : null } catch (e) { text = null } }
     if (text == null) return
+    text = forChecks(dir, rel, text, skip)
     const lines = text.replace(/\r\n?/g, '\n').split('\n')
     let start = 0                                            // skip the metadata block
     if (lines[0] === '---') { const end = lines.indexOf('---', 1); if (end > 0) start = end + 1 }
@@ -647,10 +667,12 @@ function bodyTexts(dir, opts) {
   Object.keys(overrides).forEach(p => { if (paths.indexOf(p) < 0) paths.push(p) })
   if (Array.isArray(opts.only)) { const set = new Set(opts.only); paths = paths.filter(p => set.has(p)) }
   const out = []
+  const translation = isTranslationDir(dir)
   paths.forEach(rel => {
     let text = typeof overrides[rel] === 'string' ? overrides[rel] : null
     if (text == null && dir) { try { const r = readFragment(dir, rel); text = r.exists ? r.text : null } catch (e) { text = null } }
     if (text == null) return
+    text = forChecks(dir, rel, text, translation)
     const lines = text.replace(/\r\n?/g, '\n').split('\n')
     let start = 0
     if (lines[0] === '---') { const end = lines.indexOf('---', 1); if (end > 0) start = end + 1 }
@@ -678,7 +700,9 @@ function cached(name, dir, opts, fn, extra) {
   if (Array.isArray(o.only)) { const set = new Set(o.only); paths = paths.filter(p => set.has(p)) }
   const sig = [name, dir || '', o.min == null ? '' : o.min, extra || ''].concat(paths.map(rel => {
     if (typeof overrides[rel] === 'string') { const s = overrides[rel]; let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return rel + '=' + s.length + ':' + h }
-    try { const st = fs.statSync(fragmentAbs(dir, rel)); return rel + '@' + st.mtimeMs + ':' + st.size } catch (e) { return rel + '!' }
+    let o = ''
+    try { const os = fs.statSync(path.join(dir, 'original', rel)); o = '|' + os.mtimeMs + ':' + os.size } catch (e) { /* no Original */ }
+    try { const st = fs.statSync(fragmentAbs(dir, rel)); return rel + '@' + st.mtimeMs + ':' + st.size + o } catch (e) { return rel + '!' }
   })).join('\n')
   const hit = checkCache.get(name)
   if (hit && hit.sig === sig) return hit.value

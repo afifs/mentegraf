@@ -15,7 +15,8 @@ function test(name, fn) {
 }
 
 // Load translation.js in a sandbox and collect the extension it gives the writer.
-let ext = null, flashed = '', view = null
+let ext = null, flashed = '', view = null, spellSkip = null
+const originals = { 'original/manuscript/a.md': 'Bir paragraf. ^abc123\n\nİkinci. ^def456\n' }
 const facet = { of: x => x }
 const ctx = {
   console, setTimeout: f => f(), WeakMap, Set, Map, L: k => k, TranslationCore: TC,
@@ -26,7 +27,7 @@ const ctx = {
     keymap: facet, ViewPlugin: { fromClass: () => ({}) }, Decoration: { none: null }
   },
   document: { getElementById: () => ({ classList: { add() {} }, textContent: '' }), body: { classList: { toggle() {} } } },
-  Writer: { addExtension: e => { ext = e }, onOpen() {}, viewFor: () => view, mainPath: () => 'manuscript/a.md', flash: t => { flashed = t }, closeOriginal() {} },
+  Writer: { addExtension: e => { ext = e }, setSpellSkip: f => { spellSkip = f }, originalText: p => originals[p] || null, spellRefresh() {}, onOpen() {}, viewFor: () => view, mainPath: () => 'manuscript/a.md', flash: t => { flashed = t }, closeOriginal() {} },
   Binder: { isOpen: () => true, get: () => ({ items: [] }) },
   cy: { getElementById: () => ({ length: 0 }) }
 }
@@ -109,6 +110,15 @@ test('deleting an id is refused with a message', () => {
   v.dispatch({ changes: { from: 0, to: 9 }, userEvent: 'delete.selection' })
   assert.strictEqual(v.state.doc.toString(), 'A ^aaaa11\n\nB ^bbbb22')
   assert.strictEqual(flashed, 'trIdKept')
+})
+
+test('the spell check leaves out paragraphs not yet translated, and only in the Translation', () => {
+  const doc = 'Bir paragraf. ^abc123\n\nSecond. ^def456\n'
+  const state = EditorState.create({ doc })
+  const r = spellSkip(state, 'manuscript/a.md')
+  assert.deepStrictEqual(r.map(x => doc.slice(x.from, x.to)), ['Bir paragraf. ^abc123'])
+  assert.strictEqual(spellSkip(state, 'original/manuscript/a.md'), null)
+  assert.strictEqual(spellSkip(state, 'manuscript/b.md'), null)
 })
 
 console.log(passed + ' passed' + (process.exitCode ? ', some FAILED' : ''))

@@ -111,4 +111,26 @@ test('bodyOf: the text of a block without its ids', () => {
   assert.strictEqual(T.bodyOf(' ^abc123'), '')
 })
 
+test('maskUntranslated: paragraphs still the same as their Original are blanked, places kept', () => {
+  const orig = '# Başlık ^h1h1h1\n\nBir paragraf. ^abc123\n\nİkinci paragraf. ^def456\n'
+  const tr = '# Heading ^h1h1h1\n\nBir paragraf. ^abc123\n\nSecond   paragraph. ^def456\n\nEk. ^def456-2\n'
+  const m = T.maskUntranslated(tr, orig)
+  assert.strictEqual(m.length, tr.length)
+  assert.strictEqual(m.split('\n').length, tr.split('\n').length)
+  assert.ok(!m.includes('Bir paragraf'), m)
+  assert.ok(m.includes('# Heading') && m.includes('Second   paragraph.') && m.includes('Ek.'))
+  assert.strictEqual(m.indexOf('Second'), tr.indexOf('Second'))
+})
+
+test('maskUntranslated: spaces and line breaks inside a paragraph do not make it translated', () => {
+  const m = T.maskUntranslated('Bir\nparagraf.  ^abc123', 'Bir paragraf. ^abc123')
+  assert.ok(!/[^\s]/.test(m), JSON.stringify(m))
+})
+
+test('untranslatedRanges: the blocks still the same as their Original', () => {
+  const tr = 'Aynı. ^abc123\n\nChanged. ^def456'
+  const r = T.untranslatedRanges(tr, 'Aynı. ^abc123\n\nDeğişti. ^def456')
+  assert.deepStrictEqual(r.map(x => tr.slice(x.from, x.to)), ['Aynı. ^abc123'])
+})
+
 console.log(passed + ' passed')

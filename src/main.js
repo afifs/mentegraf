@@ -377,7 +377,7 @@ ipcMain.handle('text-search', (event, query, opts) => {
     return ProjectStore.searchTexts(currentDir || null, String(query || '').slice(0, 200), {
       overrides: o.overrides && typeof o.overrides === 'object' ? o.overrides : {},
       only: Array.isArray(o.only) ? o.only.slice(0, 5000) : undefined,
-      exact: !!o.exact, wholeWord: !!o.wholeWord,
+      exact: !!o.exact, wholeWord: !!o.wholeWord, skipUntranslated: !!o.skipUntranslated,
       limit: 300
     })
   } catch (e) { return { files: [], total: 0, truncated: false, error: e.message } }
