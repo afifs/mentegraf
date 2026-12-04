@@ -285,8 +285,8 @@ function reimport(dir, opts) {
     }
     // a chapter the translation had before (its texts are kept, whatever happened to it since)
     const known = !!(o && o.file && node && !o.gone)
-    const oldOrig = readOr(path.join(dir, 'original', rel), '')
-    const trans = T.dropStrayIds(readOr(path.join(dir, rel), ''))
+    const bare = T.pairBareBlocks(readOr(path.join(dir, 'original', rel), ''), readOr(path.join(dir, rel), ''))
+    const oldOrig = bare.orig, trans = T.dropStrayIds(bare.trans)
     const r = T.align(oldOrig, c.text)
     const marks = node && node.data.trMarks && typeof node.data.trMarks === 'object' ? node.data.trMarks : {}
     const a = T.applyChanges(trans, r.text, r, marks)

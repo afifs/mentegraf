@@ -351,4 +351,34 @@ test('reimport: ids an older project left on ::: lines and rules are dropped, no
   assert.strictEqual(TS.progress(dir, {}).chapters[rel].removed.length, 0)
 })
 
+test('reimport, an older project: a heading with the first paragraph right under it', () => {
+  const orig = original(), dir = path.join(tmp(), 'Book')
+  Store.writeFragments(orig, [{ path: 'manuscript/giris.md', text: '# Giriş\nİlk paragraf.\n\nİkinci paragraf.\n' }])
+  TS.fromProject(orig, dir, { targetLang: 'en' })
+  const rel = 'manuscript/giris.md'
+  // as older versions wrote it: one id, at the end of the paragraph under the heading
+  fs.writeFileSync(path.join(dir, 'original', rel), '# Giriş\nİlk paragraf. ^aaaa01\n\nİkinci paragraf. ^bbbb02\n')
+  fs.writeFileSync(path.join(dir, rel), '# Introduction\nFirst paragraph. ^aaaa01\n\nİkinci paragraf. ^bbbb02\n')
+  Store.writeFragments(orig, [{ path: rel, text: '# Giriş\nİlk paragraf, düzeltildi.\n\nİkinci paragraf.\n' }])
+  const r = TS.reimport(dir, {})
+  assert.deepStrictEqual([r.summary.changed, r.summary.added, r.summary.stale], [1, 0, 1])
+  const t = read(dir, rel)
+  assert.ok(/^# Introduction \^[a-z0-9]+\nFirst paragraph\. \^aaaa01\n/.test(t), t)
+  assert.strictEqual((t.match(/Giriş/g) || []).length, 0, 'no second heading')
+  assert.deepStrictEqual(TS.progress(dir, {}).chapters[rel].stale.map(s => s.id), ['aaaa01'])
+})
+
+test('reimport, an older project: a heading with a picture right under it is not added a second time', () => {
+  const orig = original(), dir = path.join(tmp(), 'Book')
+  TS.fromProject(orig, dir, { targetLang: 'en' })
+  const rel = 'manuscript/sezgi.md'
+  const old = '# Sezgi\n![Resim](assets/x.png){#res:x} ^g7y5sj\n\nEhven olanı seçeriz.[^1] ^aaaa01\n\n[^1]: Simon. ^bbbb02\n'
+  fs.writeFileSync(path.join(dir, 'original', rel), old)
+  fs.writeFileSync(path.join(dir, rel), old)
+  Store.writeFragments(orig, [{ path: rel, text: '# Sezgi\n![Resim](assets/x.png){#res:x}\n\nEhven olanı seçeriz.[^1]\n\n[^1]: Simon.\n' }])
+  const r = TS.reimport(dir, {})
+  assert.deepStrictEqual([r.summary.added, r.summary.changed, r.summary.removed], [0, 0, 0])
+  assert.ok(/^# Sezgi \^[a-z0-9]+\n!\[Resim\]\(assets\/x\.png\)\{#res:x\}\n/.test(read(dir, rel)), read(dir, rel))
+})
+
 console.log(passed + ' passed' + (process.exitCode ? ', some FAILED' : ''))

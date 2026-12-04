@@ -84,7 +84,8 @@
         push(a, i); i++
         continue
       }
-      while (i + 1 < lines.length && !blank(lines[i + 1]) && !FENCE.test(lines[i + 1])) i++
+      // an ATX heading is one line: the text right under it (no blank line) is a paragraph of its own
+      if (!HEADING.test(lines[a])) while (i + 1 < lines.length && !blank(lines[i + 1]) && !FENCE.test(lines[i + 1])) i++
       var prev = out[out.length - 1]
       var cont = prev && (prev.kind === 'list' || /^\[\^[^\]]+\]:/.test(prev.text)) && (LIST_ITEM.test(lines[a]) || INDENTED.test(lines[a]))
       if (cont && !(prev.kind !== 'list' && LIST_ITEM.test(lines[a]))) {
@@ -322,6 +323,32 @@
 
   // ───────── part 3: re-importing the Original ─────────
 
+  // Older projects read a heading and the paragraph right under it (no blank line between) as one
+  // block, with one id at the paragraph's end; now the heading is a block of its own, without an id.
+  // Such a block (in the Original copy, just before the block of an id) and the block just before
+  // that id in the Translation get one new id, so that they stay a pair. Returns { orig, trans }.
+  function pairBareBlocks(orig, trans, newId) {
+    newId = newId || randomId
+    orig = String(orig || ''); trans = String(trans || '')
+    var ob = blocks(orig), tb = blocks(trans), taken = new Set(), oe = [], te = []
+    ob.concat(tb).forEach(function (b) { b.ids.forEach(function (id) { taken.add(rootOf(id)) }) })
+    var done = new Set()
+    for (var i = 0; i + 1 < ob.length; i++) {
+      var b = ob[i], next = ob[i + 1]
+      if (b.ids.length || !canCarryId(b) || !next.ids.length) continue
+      var r = rootOf(next.ids[0]), k = -1
+      for (var j = 0; j < tb.length; j++) if (hasRoot(tb[j], r)) { k = j; break }
+      if (k < 1 || done.has(k - 1) || tb[k - 1].ids.length || !canCarryId(tb[k - 1])) continue
+      var id; do { id = newId() } while (taken.has(id)); taken.add(id); done.add(k - 1)
+      oe.push({ at: b.to, id: id }); te.push({ at: tb[k - 1].to, id: id })
+    }
+    function put(text, edits) {
+      edits.sort(function (x, y) { return y.at - x.at }).forEach(function (e) { text = text.slice(0, e.at) + ' ^' + e.id + text.slice(e.at) })
+      return text
+    }
+    return { orig: put(orig, oe), trans: put(trans, te) }
+  }
+
   // A text without the ids that blocks unable to carry one still have (::: lines, rules, indented
   // code got ids in projects made before they were left out).
   function dropStrayIds(text) {
@@ -356,7 +383,12 @@
   // (old: the old paragraph's words; all lists in the new text's order, removed in the old one's).
   function align(oldOrig, newText, newId) {
     newId = newId || randomId
-    var old = blocks(dropStrayIds(oldOrig)).filter(function (b) { return b.ids.length && canCarryId(b) }).map(function (b) { var body = bodyOf(b.text); return { id: rootOf(b.ids[0]), body: body, key: norm(plain(body)), words: new Set(words(body)) } })
+    var oldBlocks = blocks(dropStrayIds(oldOrig))
+    // blocks the old copy has without an id (headings of older projects): the same words now
+    // stay without one, rather than come in as new
+    var bare = {}
+    oldBlocks.forEach(function (b) { if (!b.ids.length && canCarryId(b)) { var k = norm(plain(b.text)); bare[k] = (bare[k] || 0) + 1 } })
+    var old = oldBlocks.filter(function (b) { return b.ids.length && canCarryId(b) }).map(function (b) { var body = bodyOf(b.text); return { id: rootOf(b.ids[0]), body: body, key: norm(plain(body)), words: new Set(words(body)) } })
     var oldById = {}; old.forEach(function (o) { oldById[o.id] = o })
     var text = String(newText || '').replace(/\r\n/g, '\n')
     var nb = blocks(text).filter(canCarryId)
@@ -403,6 +435,7 @@
     nb.forEach(function (b) { b.ids.forEach(function (id) { taken.add(rootOf(id)) }) })
     var changed = [], added = []
     nb.forEach(function (b, i) {
+      if (!assign[i] && !b.ids.length && bare[keys[i]] > 0) { bare[keys[i]]--; return }
       if (!assign[i]) { var id; do { id = newId() } while (taken.has(id)); taken.add(id); assign[i] = id; added.push(id); return }
       if (own.has(assign[i])) { added.push(assign[i]); return }
       var o = oldById[assign[i]]
@@ -410,6 +443,7 @@
     })
     // the ids into the text (from the end, so offsets stay right)
     for (var k = nb.length - 1; k >= 0; k--) {
+      if (!assign[k]) continue
       var b = nb[k], tail = ' ^' + assign[k]
       text = text.slice(0, b.from) + bodyOf(b.text) + tail + text.slice(b.to)
     }
@@ -462,7 +496,7 @@
   }
 
   return {
-    align: align, dropStrayIds: dropStrayIds, applyChanges: applyChanges, similarity: similarity, plain: plain,
+    align: align, dropStrayIds: dropStrayIds, pairBareBlocks: pairBareBlocks, applyChanges: applyChanges, similarity: similarity, plain: plain,
     progress: progress, omitBlocks: omitBlocks, restoreBlock: restoreBlock,
     untranslatedRanges: untranslatedRanges, maskUntranslated: maskUntranslated,
     ID_RE_SRC: ID_RE_SRC,
