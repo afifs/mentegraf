@@ -47,6 +47,10 @@
     if (/^\s*\|/.test(first)) return 'table'
     if (/^\s*!\[[^\]]*\]\([^)]*\)(\{[^}]*\})?\s*$/.test(text) && text.indexOf('\n') < 0) return 'figure'
     if (/^\s*(<!--|<\w)/.test(first)) return 'html'
+    // Pandoc's fenced divs (lines of ::: only), thematic breaks, indented code: no paragraph there
+    if (text.split('\n').every(function (l) { return /^\s*:::/.test(l) })) return 'div'
+    if (text.indexOf('\n') < 0 && /^\s{0,3}([-*_])(\s*\1){2,}\s*$/.test(text)) return 'rule'
+    if (/^(?: {4}|\t)/.test(first) && !LIST_ITEM.test(first.trim() + ' ')) return 'code'
     if (HEADING.test(first)) return 'heading'
     if (/^\[\^[^\]]+\]:/.test(first)) return 'footnote'
     if (LIST_ITEM.test(first)) return 'list'
@@ -92,7 +96,7 @@
     return out
   }
 
-  function canCarryId(b) { return b.kind !== 'meta' && b.kind !== 'code' && b.kind !== 'table' && b.kind !== 'figure' && b.kind !== 'html' }
+  function canCarryId(b) { return b.kind !== 'meta' && b.kind !== 'code' && b.kind !== 'table' && b.kind !== 'figure' && b.kind !== 'html' && b.kind !== 'div' && b.kind !== 'rule' }
 
   function rootOf(id) { return String(id || '').replace(/-\d+$/, '') }
 
@@ -207,6 +211,9 @@
   }
 
   function norm(s) { return String(s || '').replace(/\s+/g, ' ').trim() }
+  // The words without a blue mark: [new words]{.orig} is the Original's text, still untranslated.
+  var ORIG_RE = /\[((?:[^\[\]\n]|\[[^\[\]\n]*\])*)\]\{\.orig\}/g
+  function plain(s) { return String(s || '').replace(ORIG_RE, '$1') }
 
   // Blocks of a Translation text that are still their Original (same id, same words): not yet
   // translated. [{ from, to }]. A split-off part (^abc123-2) or a merged block is translated work.
@@ -215,7 +222,7 @@
     blocks(originalText).forEach(function (b) { if (b.ids.length === 1) orig[b.ids[0]] = norm(bodyOf(b.text)) })
     return blocks(text).filter(function (b) {
       if (b.ids.length !== 1 || rootOf(b.ids[0]) !== b.ids[0] || !(b.ids[0] in orig)) return false
-      var body = norm(bodyOf(b.text))
+      var body = norm(plain(bodyOf(b.text)))
       return !!body && body === orig[b.ids[0]]
     }).map(function (b) { return { from: b.from, to: b.to } })
   }
@@ -250,11 +257,13 @@
     var tb = blocks(trans), ob = blocks(orig)
     var byRoot = {}
     tb.forEach(function (b) { b.ids.forEach(function (id) { var r = rootOf(id); (byRoot[r] = byRoot[r] || []).indexOf(b) < 0 && byRoot[r].push(b) }) })
-    var out = { total: 0, done: 0, untranslated: [], missing: [], omitted: [], same: [] }
-    var lastEnd = 0
+    var out = { total: 0, done: 0, untranslated: [], missing: [], omitted: [], same: [], stale: [], removed: [] }
+    var stale = marks.stale && typeof marks.stale === 'object' ? marks.stale : {}
+    var lastEnd = 0, roots = new Set()
     ob.forEach(function (o) {
       if (!o.ids.length) return
       var root = rootOf(o.ids[0]), mine = byRoot[root] || []
+      roots.add(root)
       var heading = o.kind === 'heading'
       if (!heading) {
         out.total++
@@ -263,11 +272,17 @@
         // an omitted mark holds only while the paragraph is absent (undo or bring back ends it)
         if (omit.has(root) && !mine.length) { out.done++; out.omitted.push(root) }
         else if (!mine.length || empty) out.missing.push({ at: empty ? mine[0].from : lastEnd, id: root })
+        // the Original changed after it was translated: to be looked at again (part 3)
+        else if (root in stale) out.stale.push({ from: mine[0].from, to: mine[mine.length - 1].to, id: root })
         else if (same.has(root)) { out.done++; out.same.push(root) }
-        else if (mine.length === 1 && mine[0].ids.length === 1 && mine[0].ids[0] === root && norm(bodyOf(mine[0].text)) === norm(bodyOf(o.text))) out.untranslated.push({ from: mine[0].from, to: mine[0].to, id: root })
+        else if (mine.length === 1 && mine[0].ids.length === 1 && mine[0].ids[0] === root && norm(plain(bodyOf(mine[0].text))) === norm(bodyOf(o.text))) out.untranslated.push({ from: mine[0].from, to: mine[0].to, id: root })
         else out.done++
       }
       mine.forEach(function (b) { if (b.to > lastEnd) lastEnd = b.to })
+    })
+    // translated paragraphs whose Original paragraph is no longer there
+    tb.forEach(function (b) {
+      if (b.ids.length && !b.ids.some(function (id) { return roots.has(rootOf(id)) })) out.removed.push({ from: b.from, to: b.to, id: rootOf(b.ids[0]) })
     })
     return out
   }
@@ -290,12 +305,12 @@
 
   // The Translation with a copy of the Original paragraph of `root`, after the nearest paragraph
   // before it (in the Original's order) that the Translation has; at the start if none.
-  function restoreBlock(trans, orig, root) {
+  function restoreBlock(trans, orig, root, shape) {
     trans = String(trans || '')
     var ob = blocks(orig), at = -1
     for (var i = 0; i < ob.length; i++) if (ob[i].ids.length && rootOf(ob[i].ids[0]) === root) { at = i; break }
     if (at < 0) return trans
-    var copy = ob[at].text, tb = blocks(trans)
+    var copy = shape ? shape(ob[at].text) : ob[at].text, tb = blocks(trans)
     for (var j = at - 1; j >= 0; j--) {
       if (!ob[j].ids.length) continue
       var r = rootOf(ob[j].ids[0]), end = -1
@@ -305,7 +320,112 @@
     return trans.trim() ? copy + '\n\n' + trans : copy + '\n'
   }
 
+  // ───────── part 3: re-importing the Original ─────────
+
+  function words(s) { return foldWords(plain(s)) }
+  function foldWords(s) { return String(s || '').toLocaleLowerCase('tr').match(/[\p{L}\p{N}]+/gu) || [] }
+  // Dice coefficient of the two paragraphs' sets of words (0…1).
+  function similarity(a, b) {
+    var x = new Set(words(a)), y = new Set(words(b)), both = 0
+    if (!x.size && !y.size) return 1
+    x.forEach(function (w) { if (y.has(w)) both++ })
+    return 2 * both / (x.size + y.size)
+  }
+  var SIMILAR = 0.5
+
+  // The new Original of a chapter, given ids from the old copy: a paragraph that is still there
+  // keeps its id (it may have moved), one changed a little keeps its id and is reported as changed,
+  // a new one gets a new id. Returns { text, changed: [{ id, old }], added: [id], removed: [id] }
+  // (old: the old paragraph's words; all lists in the new text's order, removed in the old one's).
+  function align(oldOrig, newText, newId) {
+    newId = newId || randomId
+    var old = blocks(oldOrig).filter(function (b) { return b.ids.length }).map(function (b) { return { id: rootOf(b.ids[0]), body: bodyOf(b.text), key: norm(plain(bodyOf(b.text))) } })
+    var oldById = {}; old.forEach(function (o) { oldById[o.id] = o })
+    var text = String(newText || '').replace(/\r\n/g, '\n')
+    var nb = blocks(text).filter(canCarryId)
+    var assign = nb.map(function () { return null }), used = new Set(), own = new Set()
+    // 1. ids the new Original already has (a Mentegraf project's passages)
+    nb.forEach(function (b, i) {
+      if (!b.ids.length) return
+      var r = rootOf(b.ids[0])
+      if (oldById[r] && !used.has(r)) { assign[i] = r; used.add(r) } else if (!oldById[r]) { assign[i] = r; own.add(r) }
+    })
+    var keyOf = function (b) { return norm(plain(bodyOf(b.text))) }
+    // 2. longest common subsequence of the rest, by their words
+    var A = [], B = []
+    nb.forEach(function (b, i) { if (!assign[i]) A.push(i) })
+    old.forEach(function (o) { if (!used.has(o.id)) B.push(o) })
+    var n = A.length, m = B.length, L = []
+    for (var i = 0; i <= n; i++) { L.push(new Array(m + 1).fill(0)) }
+    for (var x = n - 1; x >= 0; x--) for (var y = m - 1; y >= 0; y--) {
+      L[x][y] = keyOf(nb[A[x]]) === B[y].key ? L[x + 1][y + 1] + 1 : Math.max(L[x + 1][y], L[x][y + 1])
+    }
+    for (var p = 0, q = 0; p < n && q < m;) {
+      if (keyOf(nb[A[p]]) === B[q].key) { assign[A[p]] = B[q].id; used.add(B[q].id); p++; q++ } else if (L[p + 1][q] >= L[p][q + 1]) p++; else q++
+    }
+    // 3. the same words anywhere else (a paragraph moved)
+    nb.forEach(function (b, i) {
+      if (assign[i]) return
+      var o = old.filter(function (o) { return !used.has(o.id) && o.key === keyOf(b) })[0]
+      if (o) { assign[i] = o.id; used.add(o.id) }
+    })
+    // 4. close enough: changed (the closest pairs first)
+    var pairs = []
+    nb.forEach(function (b, i) {
+      if (assign[i]) return
+      old.forEach(function (o) { if (!used.has(o.id)) { var s = similarity(bodyOf(b.text), o.body); if (s >= SIMILAR) pairs.push({ i: i, o: o, s: s }) } })
+    })
+    pairs.sort(function (a, b) { return b.s - a.s })
+    pairs.forEach(function (pr) { if (!assign[pr.i] && !used.has(pr.o.id)) { assign[pr.i] = pr.o.id; used.add(pr.o.id) } })
+    // 5. new paragraphs: new ids
+    var taken = new Set(old.map(function (o) { return o.id }))
+    nb.forEach(function (b) { b.ids.forEach(function (id) { taken.add(rootOf(id)) }) })
+    var changed = [], added = []
+    nb.forEach(function (b, i) {
+      if (!assign[i]) { var id; do { id = newId() } while (taken.has(id)); taken.add(id); assign[i] = id; added.push(id); return }
+      if (own.has(assign[i])) { added.push(assign[i]); return }
+      var o = oldById[assign[i]]
+      if (o && o.key !== keyOf(b)) changed.push({ id: o.id, old: o.body })
+    })
+    // the ids into the text (from the end, so offsets stay right)
+    for (var k = nb.length - 1; k >= 0; k--) {
+      var b = nb[k], tail = ' ^' + assign[k]
+      text = text.slice(0, b.from) + bodyOf(b.text) + tail + text.slice(b.to)
+    }
+    var removed = old.filter(function (o) { return !used.has(o.id) }).map(function (o) { return o.id })
+    return { text: text, changed: changed, added: added, removed: removed }
+  }
+
+  // An Original paragraph's words in a blue mark ([…]{.orig}): a heading keeps its #s outside;
+  // a block of several lines (a list) is left as it is (the mark is one line).
+  function blue(body) {
+    if (!body || body.indexOf('\n') >= 0) return body
+    var h = /^(#{1,6}\s+)(.*)$/.exec(body)
+    return h ? h[1] + '[' + h[2] + ']{.orig}' : '[' + body + ']{.orig}'
+  }
+  function blueBlock(text) { var ids = idsAt(text); return withIds(blue(bodyOf(text)), ids) }
+
+  // What a re-import (align) does to a chapter's Translation: a changed paragraph not yet translated
+  // gets the new words in blue; a changed paragraph already translated is left alone and recorded
+  // (stale: { root: the old Original words }; an earlier record is kept, so nothing is returned for
+  // it); a new paragraph goes in, in blue, after the one before it. Nothing is ever deleted.
+  function applyChanges(trans, newOrig, result, marks) {
+    var text = String(trans || ''), stale = {}, before = (marks && marks.stale) || {}
+    var nb = {}; blocks(newOrig).forEach(function (b) { if (b.ids.length) nb[rootOf(b.ids[0])] = b })
+    result.changed.forEach(function (c) {
+      var mine = blocks(text).filter(function (b) { return hasRoot(b, c.id) })
+      if (!mine.length || !nb[c.id]) return
+      var b = mine[0]
+      if (mine.length === 1 && b.ids.length === 1 && b.ids[0] === c.id && norm(plain(bodyOf(b.text))) === norm(c.old)) {
+        text = text.slice(0, b.from) + withIds(blue(bodyOf(nb[c.id].text)), [c.id]) + text.slice(b.to)
+      } else if (!(c.id in before)) stale[c.id] = c.old
+    })
+    result.added.forEach(function (id) { text = restoreBlock(text, newOrig, id, blueBlock) })
+    return { text: text, stale: stale }
+  }
+
   return {
+    align: align, applyChanges: applyChanges, similarity: similarity, plain: plain,
     progress: progress, omitBlocks: omitBlocks, restoreBlock: restoreBlock,
     untranslatedRanges: untranslatedRanges, maskUntranslated: maskUntranslated,
     ID_RE_SRC: ID_RE_SRC,

@@ -195,4 +195,69 @@ test('restoreBlock: the Original paragraph comes back after the one before it in
   assert.deepStrictEqual(T.progress(back, ORIG, none).untranslated.map(u => u.id), ['cccc03'])
 })
 
+// ───────── part 3: re-importing the Original ─────────
+test('Pandoc div lines, rules and indented code get no id', () => {
+  const r = T.ensureIds('::: {.note}\n\nMetin.\n\n:::\n\n* * *\n\n    kod satırı\n\nSon.', gen())
+  assert.deepStrictEqual(T.blocks(r.text).map(b => b.ids.length), [0, 1, 0, 0, 0, 1])
+})
+
+test('a blue-marked paragraph still counts as untranslated', () => {
+  const orig = 'Bir. ^aaaa01\n\nİki. ^bbbb02\n'
+  const tr = '[Bir.]{.orig} ^aaaa01\n\nTwo. ^bbbb02\n'
+  assert.deepStrictEqual(T.untranslatedRanges(tr, orig).map(r => tr.slice(r.from, r.to)), ['[Bir.]{.orig} ^aaaa01'])
+  assert.deepStrictEqual(T.progress(tr, orig, {}).untranslated.map(u => u.id), ['aaaa01'])
+})
+
+const OLD = 'A first one. ^aaaa01\n\nB second paragraph is here. ^bbbb02\n\nC third one. ^cccc03\n'
+test('align: unchanged keep their ids, a small fix is changed, a new paragraph is added', () => {
+  const r = T.align(OLD, 'A first one.\n\nB second paragraph is here, slightly fixed.\n\nAn entirely new thought appears.\n\nC third one.\n', gen())
+  assert.deepStrictEqual(T.blocks(r.text).map(b => b.ids[0]), ['aaaa01', 'bbbb02', 'gen001', 'cccc03'])
+  assert.deepStrictEqual(r.changed, [{ id: 'bbbb02', old: 'B second paragraph is here.' }])
+  assert.deepStrictEqual(r.added, ['gen001'])
+  assert.deepStrictEqual(r.removed, [])
+})
+
+test('align: a removed paragraph, moved paragraphs, ids already in the new Original', () => {
+  assert.deepStrictEqual(T.align(OLD, 'A first one.\n\nC third one.\n', gen()).removed, ['bbbb02'])
+  const moved = T.align(OLD, 'C third one.\n\nA first one.\n\nB second paragraph is here.\n', gen())
+  assert.deepStrictEqual(T.blocks(moved.text).map(b => b.ids[0]), ['cccc03', 'aaaa01', 'bbbb02'])
+  assert.deepStrictEqual([moved.changed, moved.added, moved.removed], [[], [], []])
+  const own = T.align(OLD, 'Totally rewritten. ^bbbb02\n', gen())
+  assert.deepStrictEqual(T.blocks(own.text)[0].ids, ['bbbb02'])
+  assert.deepStrictEqual(own.removed, ['aaaa01', 'cccc03'])
+})
+
+test('align: two paragraphs with the same words keep their own ids', () => {
+  const old = 'Same. ^aaaa01\n\nOther. ^bbbb02\n\nSame. ^cccc03\n'
+  const r = T.align(old, 'Same.\n\nOther.\n\nSame.\n', gen())
+  assert.deepStrictEqual(T.blocks(r.text).map(b => b.ids[0]), ['aaaa01', 'bbbb02', 'cccc03'])
+})
+
+test('applyChanges: untranslated gets the new text in blue; translated is untouched and recorded; added is inserted', () => {
+  const r = T.align(OLD, 'A first one, fixed.\n\nB second paragraph is here, slightly fixed.\n\nAn entirely new thought appears.\n\nC third one.\n', gen())
+  const trans = 'A first one. ^aaaa01\n\nB is translated. ^bbbb02\n\nC translated. ^cccc03\n'
+  const a = T.applyChanges(trans, r.text, r, {})
+  assert.strictEqual(a.text, '[A first one, fixed.]{.orig} ^aaaa01\n\nB is translated. ^bbbb02\n\n[An entirely new thought appears.]{.orig} ^gen001\n\nC translated. ^cccc03\n')
+  assert.deepStrictEqual(a.stale, { bbbb02: 'B second paragraph is here.' })
+  const again = T.applyChanges(trans, r.text, r, { stale: { bbbb02: 'the very first text' } })
+  assert.deepStrictEqual(again.stale, {})
+})
+
+test('applyChanges: a heading keeps its marks outside the blue; a split translation is recorded, not touched', () => {
+  const old = '# Başlık ^hhhh01\n\nBir. ^aaaa01\n'
+  const r = T.align(old, '# Yeni başlık\n\nBir, düzeltildi.\n', gen())
+  const a = T.applyChanges('# Başlık ^hhhh01\n\nOne, ^aaaa01\n\ncontinued. ^aaaa01-2\n', r.text, r, {})
+  assert.strictEqual(a.text, '# [Yeni başlık]{.orig} ^hhhh01\n\nOne, ^aaaa01\n\ncontinued. ^aaaa01-2\n')
+  assert.deepStrictEqual(a.stale, { aaaa01: 'Bir.' })
+})
+
+test('progress: changed-in-the-Original paragraphs are not done; paragraphs gone from the Original are listed', () => {
+  const orig = 'Bir. ^aaaa01\n\nİki. ^bbbb02\n'
+  const tr = 'One. ^aaaa01\n\nTwo. ^bbbb02\n\nOld three. ^cccc03\n'
+  const p = T.progress(tr, orig, { stale: { aaaa01: 'Eski bir.' } })
+  assert.deepStrictEqual([p.done, p.total], [1, 2])
+  assert.deepStrictEqual(p.stale.map(x => x.id), ['aaaa01'])
+  assert.deepStrictEqual(p.removed.map(x => tr.slice(x.from, x.to)), ['Old three. ^cccc03'])
+})
+
 console.log(passed + ' passed')
