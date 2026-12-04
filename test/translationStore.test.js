@@ -11,7 +11,7 @@ const T = require('../src/translationCore')
 
 let passed = 0
 function test(name, fn) {
-  try { fn(); passed++; console.log('  ok  ' + name) } catch (e) { console.log('  FAIL ' + name + '\n       ' + (e.stack || e.message).split('\n').slice(0, 3).join('\n       ')); process.exitCode = 1 }
+  try { fn(); passed++; console.log('  ok  ' + name) } catch (e) { console.log('  FAIL ' + name + '\n       ' + e.message); process.exitCode = 1 }
 }
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'mentegraf-tr-'))
 const read = (dir, rel) => fs.readFileSync(path.join(dir, rel), 'utf8')
@@ -178,6 +178,80 @@ test('checks leave out paragraphs marked as is (saved marks)', () => {
   n.trMarks = { same: ['keep01'], omit: [] }
   fs.writeFileSync(nodeFile, JSON.stringify(n))
   assert.ok(!Store.mentionCounts(dir, ['First paragraph']).counts['First paragraph'])
+})
+
+// ───────── part 3: re-importing the Original ─────────
+test('reimport: changes come in, translations are never overwritten, the Original is only read', () => {
+  const orig = original(), dir = path.join(tmp(), 'Book')
+  TS.fromProject(orig, dir, { targetLang: 'en' })
+  const rel = 'manuscript/giris.md'
+  // the translator translated the second paragraph
+  fs.writeFileSync(path.join(dir, rel), read(dir, rel).replace('İkinci paragraf.', 'Second paragraph.'))
+  // the author revises the Original: both paragraphs changed a little, one new paragraph
+  Store.writeFragments(orig, [{ path: rel, text: '# Giriş\n\nİlk paragraf, düzeltildi. ^keep01\n\nİkinci paragraf, düzeltildi.\n\nYepyeni bir düşünce burada.\n' }])
+  const before = snapshot(orig)
+  const r = TS.reimport(dir, {})
+  assert.deepStrictEqual(snapshot(orig), before, 'nothing written to the Original')
+  assert.deepStrictEqual([r.summary.changed, r.summary.added, r.summary.removed], [2, 1, 0])
+  const t = read(dir, rel)
+  assert.ok(t.includes('[İlk paragraf, düzeltildi.]{.orig} ^keep01'), t)
+  assert.ok(t.includes('Second paragraph. ^'), 'the translation is untouched')
+  assert.ok(/\[Yepyeni bir düşünce burada\.\]\{\.orig\} \^[a-z0-9]+/.test(t))
+  const o = read(dir, 'original/' + rel)
+  assert.ok(o.includes('İkinci paragraf, düzeltildi. ^') && T.blocks(o).every(b => b.ids.length === 1))
+  const node = Store.readProject(dir).project.elements.nodes.find(n => n.data.id === 'c1').data
+  assert.deepStrictEqual(Object.values(node.trMarks.stale), ['İkinci paragraf.'])
+  assert.ok(fs.readdirSync(path.join(dir, '.mentegraf', 'backups')).length > 0, 'a backup was made')
+})
+
+test('reimport: a chapter added to the Original comes in, a chapter left out stays but out of the book', () => {
+  const orig = original(), dir = path.join(tmp(), 'Book')
+  TS.fromProject(orig, dir, { targetLang: 'en' })
+  const p = Store.readProject(orig).project
+  p.manuscript.items[0].children = [p.manuscript.items[0].children[1]]          // Giriş left out
+  p.manuscript.items.find(it => it.node === 'c3').include = true                    // Taslak now in
+  Store.writeProject(orig, p)
+  const r = TS.reimport(dir, {})
+  assert.deepStrictEqual([r.summary.chaptersAdded, r.summary.chaptersRemoved], [1, 1])
+  const q = Store.readProject(dir).project
+  const items = []; (function walk(list) { list.forEach(it => { if (it.kind === 'node') items.push([it.node, it.include]); walk(it.children || []) }) })(q.manuscript.items)
+  assert.deepStrictEqual(items.sort(), [['c1', false], ['c2', true], ['c3', true]])
+  assert.ok(read(dir, 'manuscript/taslak.md').includes('[Yok.]{.orig}'))
+  assert.ok(read(dir, 'original/manuscript/taslak.md').includes('Yok. ^'))
+})
+
+test('reimport: refuses when the Original cannot be found; another place can be given', () => {
+  const orig = original(), dir = path.join(tmp(), 'Book')
+  TS.fromProject(orig, dir, { targetLang: 'en' })
+  const moved = path.join(tmp(), 'Kitap-taşındı')
+  fs.cpSync(orig, moved, { recursive: true })
+  fs.rmSync(orig, { recursive: true, force: true })
+  assert.throws(() => TS.reimport(dir, {}), e => e.code === 'no-original')
+  const r = TS.reimport(dir, { originPath: moved })
+  assert.deepStrictEqual(r.summary.changed, 0)
+  assert.strictEqual(path.resolve(dir, JSON.parse(read(dir, 'original/original.json')).origin.path), path.resolve(moved))
+})
+
+test('reimport from Markdown: chapters matched by title', () => {
+  const src = path.join(tmp(), 'book.md')
+  fs.writeFileSync(src, '## Eins\n\nA.\n\n## Zwei\n\nB.\n')
+  const dir = path.join(tmp(), 'Kitap')
+  TS.fromMarkdown(src, dir, { level: 2, originalLang: 'de', targetLang: 'tr', title: 'Buch' })
+  fs.writeFileSync(src, '## Zwei\n\nB, verbessert.\n\n## Drei\n\nC.\n')
+  const r = TS.reimport(dir, {})
+  assert.deepStrictEqual([r.summary.changed, r.summary.chaptersAdded, r.summary.chaptersRemoved], [1, 1, 1])
+})
+
+test('progress lists paragraphs changed in the Original and paragraphs gone from it', () => {
+  const orig = original(), dir = path.join(tmp(), 'Book')
+  TS.fromProject(orig, dir, { targetLang: 'en' })
+  const rel = 'manuscript/giris.md'
+  fs.writeFileSync(path.join(dir, rel), read(dir, rel).replace('İkinci paragraf.', 'Second paragraph.'))
+  Store.writeFragments(orig, [{ path: rel, text: '# Giriş\n\nİkinci paragraf, düzeltildi.\n' }])
+  TS.reimport(dir, {})
+  const c = TS.progress(dir, {}).chapters[rel]
+  assert.strictEqual(c.stale.length, 1)
+  assert.strictEqual(c.removed.length, 1)
 })
 
 console.log(passed + ' passed' + (process.exitCode ? ', some FAILED' : ''))

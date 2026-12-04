@@ -181,10 +181,137 @@ function progress(dir, opts) {
     chapters[rel] = {
       total: p.total, done: p.done,
       untranslated: p.untranslated.map(u => Object.assign(place(text, u.from, u.to), { id: u.id })),
+      stale: p.stale.map(u => Object.assign(place(text, u.from, u.to), { id: u.id })),
+      removed: p.removed.map(u => Object.assign(place(text, u.from, u.to), { id: u.id })),
       missing: p.missing.map(m => Object.assign(place(text, m.at, m.at), { id: m.id }))
     }
   })
   return { chapters }
 }
 
-module.exports = { fromProject, fromMarkdown, prepare, progress }
+// ───────── re-importing the Original (part 3) ─────────
+
+// An Original text as it is compared: no metadata block, LF line ends (its ids, if any, kept).
+function raw(text) {
+  const body = stripFrontMatter(String(text || '').replace(/^\uFEFF/, '')).replace(/\r\n/g, '\n').trim()
+  return body ? body + '\n' : ''
+}
+
+// The Original's chapters now: [{ key, title, file, part, text }] (text not yet given ids).
+function originalChapters(info, originPath, preTitle) {
+  if (info.origin.kind === 'mentegraf') {
+    const orig = ProjectStore.readProject(originPath).project          // reads only
+    const byId = {}
+    orig.elements.nodes.forEach(n => { byId[n.data.id] = n.data })
+    const out = []
+    const walk = (list, part) => (list || []).forEach(it => {
+      if (it.kind === 'part') return walk(it.children, it.title)
+      if (it.include === false) return
+      const d = byId[it.node]
+      if (!d) return
+      let text = ''
+      if (typeof d.fragment === 'string') { try { const r = ProjectStore.readFragment(originPath, d.fragment); text = r.exists ? raw(r.text) : '' } catch (e) { text = '' } }
+      out.push({ key: d.id, title: d.label, file: typeof d.fragment === 'string' ? d.fragment : null, part: part || null, text, type: d.type })
+      walk(it.children, part)
+    })
+    walk(orig.manuscript && orig.manuscript.items, null)
+    return { chapters: out, title: (orig.manuscript && orig.manuscript.title) || null }
+  }
+  const md = stripFrontMatter(fs.readFileSync(originPath, 'utf8').replace(/^\uFEFF/, '')).replace(/\r\n/g, '\n')
+  const split = T.splitChapters(md, info.origin.level || T.topHeadingLevel(md))
+  const list = (split.pre ? [{ title: preTitle || 'Ön metin', body: split.pre, part: null }] : []).concat(split.chapters)
+  return { chapters: list.map(c => ({ key: null, title: c.title, file: null, part: c.part, text: raw(c.body) })), title: null }
+}
+
+// Read the Original again and bring its changes into the translation project (design part 3):
+// changed paragraphs not yet translated get the new words in blue; translated ones are left alone
+// and recorded (chapter node trMarks.stale); new paragraphs and chapters come in, in blue; chapters
+// gone from the Original stay in the plan but out of the book. The Original is only read; a backup
+// is made first. opts.originPath: where the Original is now (when it moved). opts.preTitle: the
+// title of a Markdown Original's text before its first chapter.
+// Returns { summary: { changed, added, removed, stale, chaptersAdded, chaptersRemoved } }.
+function reimport(dir, opts) {
+  opts = opts || {}
+  const infoFile = path.join(dir, 'original', 'original.json')
+  const info = JSON.parse(fs.readFileSync(infoFile, 'utf8'))
+  const originPath = opts.originPath ? path.resolve(opts.originPath) : path.resolve(dir, info.origin.path)
+  if (!fs.existsSync(originPath) || (info.origin.kind === 'mentegraf' && !ProjectStore.isProjectDir(originPath))) {
+    throw err('no-original', 'The Original was not found: ' + originPath)
+  }
+  const now = originalChapters(info, originPath, opts.preTitle)
+  const project = ProjectStore.readProject(dir).project
+  const nodeById = {}
+  project.elements.nodes.forEach(n => { nodeById[n.data.id] = n })
+  const old = info.chapters || []
+  const summary = { changed: 0, added: 0, removed: 0, stale: 0, chaptersAdded: 0, chaptersRemoved: 0 }
+  const originals = [], texts = [], chapters = [], seen = new Set()
+
+  // match: Mentegraf by node id; Markdown by title, then in order among the unmatched
+  const matchOf = new Map()
+  if (info.origin.kind === 'mentegraf') now.chapters.forEach(c => { const o = old.find(x => x.key === c.key); if (o) matchOf.set(c, o) })
+  else {
+    const free = old.slice()
+    now.chapters.forEach(c => { const i = free.findIndex(x => x.title === c.title); if (i >= 0) { matchOf.set(c, free[i]); free.splice(i, 1) } })
+  }
+
+  const newItems = []
+  now.chapters.forEach(c => {
+    const o = matchOf.get(c)
+    if (o && o.file && nodeById[o.key]) {
+      seen.add(o.key)
+      let oldOrig = ''
+      try { oldOrig = fs.readFileSync(path.join(dir, 'original', o.file), 'utf8') } catch (e) { oldOrig = '' }
+      const r = T.align(oldOrig, c.text)
+      let trans = ''
+      try { trans = fs.readFileSync(path.join(dir, o.file), 'utf8').replace(/\r\n/g, '\n') } catch (e) { trans = '' }
+      const node = nodeById[o.key].data
+      const marks = node.trMarks && typeof node.trMarks === 'object' ? node.trMarks : {}
+      const a = T.applyChanges(trans, r.text, r, marks)
+      originals.push({ path: o.file, text: r.text })
+      if (a.text !== trans) texts.push({ path: o.file, text: a.text })
+      const staleIds = Object.keys(a.stale)
+      if (staleIds.length) node.trMarks = Object.assign({}, marks, { stale: Object.assign({}, marks.stale || {}, a.stale) })
+      summary.changed += r.changed.length; summary.added += r.added.length; summary.removed += r.removed.length; summary.stale += staleIds.length
+      chapters.push({ key: o.key, title: c.title, file: o.file, part: c.part })
+      return
+    }
+    // a chapter new to the translation
+    const id = c.key || ProjectFormat.newId('n')
+    let rel = c.file
+    if (!rel) {
+      const tail = id.replace(/[^A-Za-z0-9]/g, '').slice(-4).toLowerCase()
+      rel = 'manuscript/' + ProjectStore.slugify(c.title) + '-' + tail + '.md'
+    }
+    const withIds = c.text ? T.ensureIds(c.text).text : ''
+    const ids = T.blocks(withIds).filter(b => b.ids.length).map(b => b.ids[0])
+    originals.push({ path: rel, text: withIds })
+    texts.push({ path: rel, text: T.applyChanges('', withIds, { changed: [], added: ids }, {}).text })
+    project.elements.nodes.push(chapterNode(id, c.title, rel, c.type))
+    newItems.push({ id, kind: 'node', node: id, include: true, children: [] })
+    chapters.push({ key: id, title: c.title, file: rel, part: c.part })
+    summary.chaptersAdded++
+  })
+
+  // chapters gone from the Original: kept, out of the book
+  const gone = new Set(old.filter(o => !seen.has(o.key)).map(o => o.key))
+  const walk = list => (list || []).forEach(it => {
+    if (it.kind === 'node' && gone.has(it.node) && it.include !== false) { it.include = false; summary.chaptersRemoved++ }
+    walk(it.children)
+  })
+  project.manuscript = project.manuscript || { title: '', items: [] }
+  walk(project.manuscript.items)
+  project.manuscript.items = project.manuscript.items.concat(newItems)
+
+  // write: backup and texts first, the project (manifest) last
+  ProjectStore.backup(dir)
+  originals.forEach(o => ProjectStore.atomicWrite(path.join(dir, 'original', o.path), o.text))
+  ProjectStore.writeFragments(dir, texts)
+  info.origin.path = path.relative(dir, originPath).split(path.sep).join('/')
+  info.origin.imported = new Date().toISOString()
+  info.chapters = chapters
+  ProjectStore.atomicWrite(infoFile, JSON.stringify(info, null, 2) + '\n')
+  ProjectStore.writeProject(dir, project)
+  return { summary }
+}
+
+module.exports = { fromProject, fromMarkdown, prepare, progress, reimport }
