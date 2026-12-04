@@ -121,4 +121,16 @@ test('en_dash: a spaced em rule is not the British dash', () => {
   assert.deepStrictEqual(en('en_dash', 'On 2026-12-03 a word — another.', { profile: 'own', dash: 'em-closed' }), [' — '])
 })
 
+test('language rules for translation checks: number format, term rules, gloss hint', () => {
+  assert.deepStrictEqual(Languages.numberFormat('tr'), { group: '.', decimal: ',' })
+  assert.deepStrictEqual(Languages.numberFormat('en'), { group: ',', decimal: '.' })
+  assert.deepStrictEqual(Languages.numberFormat('xx'), { group: ',', decimal: '.' })
+  assert.deepStrictEqual(Languages.termRules('tr'), { agglutinative: true, maxSuffix: 5, softening: true, suffixes: [] })
+  assert.deepStrictEqual(Languages.termRules('en').suffixes, ['s', 'es', "'s", '’s', 'ed', 'd', 'ing'])
+  assert.deepStrictEqual(Languages.termRules('de'), { agglutinative: false, maxSuffix: 0, softening: false, suffixes: [] })
+  assert.strictEqual(Languages.glossHint('en'), null)
+  const re = Languages.glossHint('tr'), text = 'bedensel işaret (İng. *somatic marker*) ve kumar (İng. _Iowa Gambling Task_, IGT)'
+  assert.deepStrictEqual([...text.matchAll(re)].map(m => m[1]), ['somatic marker', 'Iowa Gambling Task'])
+})
+
 console.log(passed + ' passed' + (process.exitCode ? ', some FAILED' : ''))

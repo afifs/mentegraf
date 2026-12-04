@@ -502,4 +502,12 @@ test('Save As brings the Original of a translation project along', () => {
   assert.strictEqual(read(to, 'original/original.json'), '{}\n')
 })
 
+test('Save As brings the glossary of a translation project along', () => {
+  const from = tmp(), to = tmp()
+  fs.mkdirSync(path.join(from, 'translation'), { recursive: true })
+  fs.writeFileSync(path.join(from, 'translation', 'glossary.json'), '{"version":1,"terms":[]}\n')
+  Store.copyTextFolders(from, to)
+  assert.strictEqual(read(to, 'translation/glossary.json'), '{"version":1,"terms":[]}\n')
+})
+
 console.log(passed + ' passed' + (process.exitCode ? ', some FAILED' : ''))

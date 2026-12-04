@@ -29,7 +29,7 @@ const ctx = {
     EditorSelection,
     keymap: facet, ViewPlugin: { fromClass: () => ({}) }, Decoration: { none: null }
   },
-  document: { getElementById: () => ({ classList: { add() {} }, textContent: '', querySelector: () => true }), body: { classList: { toggle() {} } } },
+  document: { getElementById: () => ({ classList: { add() {} }, textContent: '', querySelector: () => true }), body: { classList: { toggle() {} } }, addEventListener() {} },
   Writer: { addExtension: e => { ext = e }, setSpellSkip: f => { spellSkip = f }, originalText: p => originals[p] || null, spellRefresh() {}, onOpen() {}, viewFor: () => view, mainPath: () => 'manuscript/a.md', flash: t => { flashed = t }, closeOriginal() {}, dirtyFragments: () => [] },
   Binder: { isOpen: () => true, get: () => ({ items: [] }) },
   cy: { getElementById: () => ({ length: 0 }), nodes: () => ({ forEach: f => chapters.forEach(f) }) },

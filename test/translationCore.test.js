@@ -332,4 +332,82 @@ test('align: a block with no id in the old copy and the same words now stays wit
   assert.deepStrictEqual([a.text, a.added], ['# Harita\n\nBir. ^aaaa01\n', []])
 })
 
+const TR = { group: '.', decimal: ',' }, EN = { group: ',', decimal: '.' }
+const flat = list => [...new Set(list.map(n => n[0]))].sort()
+test('numbersOf: Turkish and English formats agree; ambiguous 1.000; times and ranges split', () => {
+  const tr = T.numbersOf('1.000 kişi, %40, 1914–1918, 3,5 kat, saat 10.30', TR, EN)
+  const en = T.numbersOf('1,000 people, 40%, 1914–1918, 3.5 times, at 10:30', EN, TR)
+  assert.deepStrictEqual(flat(tr), flat(en))
+  assert.deepStrictEqual(flat(en), ['10', '1000', '1914', '1918', '3.5', '30', '40'])
+  const amb = T.numbersOf('1.000', EN, TR)
+  assert.ok(amb[0].includes('1') && amb[0].includes('1000'), JSON.stringify(amb))
+  assert.deepStrictEqual(flat(T.numbersOf("19. yüzyıl ve 19th century", TR, EN)), ['19'])
+})
+
+test('numbersOf: digits in footnote labels, citations, ids, links and attributes are not numbers', () => {
+  assert.deepStrictEqual(T.numbersOf('Bir[^onsoz-thr6-1] [@kahneman2011] ![x](a1.png){#fig:x2} [y](http://a.b/3) <http://c.d/4> `x5` ^abc123', TR, EN), [])
+  assert.deepStrictEqual(flat(T.numbersOf('[Yıl 1847]{.orig} ve [1848]{.mark}', TR, EN)), ['1847', '1848'])
+})
+
+test('footnotesOf / citationsOf: references, not definitions; keys, cross references, no e-mails', () => {
+  assert.deepStrictEqual([...T.footnotesOf('Bir[^a] iki[^b-2].')].sort(), ['a', 'b-2'])
+  assert.deepStrictEqual([...T.footnotesOf('[^a]: Simon, bkz.[^c]')], ['c'])
+  assert.deepStrictEqual([...T.citationsOf('Bkz. [@kahneman2011; -@doe2020, s. 3] ve @fig:harita. ali@site.com')].sort(), ['doe2020', 'fig:harita', 'kahneman2011'])
+})
+
+test('termFound: Turkish suffix limit, softening, exact; English suffixes', () => {
+  const tr = { agglutinative: true, maxSuffix: 5, softening: true, suffixes: [] }
+  const en = { agglutinative: false, maxSuffix: 0, softening: false, suffixes: ['s', 'es', "'s", '’s', 'ed', 'd', 'ing'] }
+  assert.strictEqual(T.termFound('Tahmin hatasının etkisi', 'tahmin hatası', tr), true)
+  assert.strictEqual(T.termFound('bir değerlendirme', 'değer', tr), false)
+  assert.strictEqual(T.termFound('değerleri', 'değer', tr), true)
+  assert.strictEqual(T.termFound('Peirce’ün abdüksiyonu', 'peirce', tr), true)
+  assert.strictEqual(T.termFound('kitabı okudum', 'kitap', tr), true)
+  assert.strictEqual(T.termFound('tuzağına düştü', 'Tuzak', tr), true)
+  assert.strictEqual(T.termFound('değerleri', 'değer', tr, true), false)
+  assert.strictEqual(T.termFound('the prediction errors', 'prediction error', en), true)
+  assert.strictEqual(T.termFound('predictions error', 'prediction error', en), false)
+  assert.strictEqual(T.termFound('leaping', 'leap', en), true)
+  assert.strictEqual(T.termFound('leapfrog', 'leap', en), false)
+  assert.strictEqual(T.termFound('İNDEKS', 'indeks', tr), true)
+})
+
+const TRR = { agglutinative: true, maxSuffix: 5, softening: true, suffixes: [] }
+const ENR = { agglutinative: false, maxSuffix: 0, softening: false, suffixes: ['s', 'es', "'s", '’s', 'ed', 'd', 'ing'] }
+const CK = terms => ({ fmt: EN, origFmt: TR, origRules: TRR, transRules: ENR, terms: terms || [] })
+test('checks: only translated groups; untranslated, as is, omitted, stale paragraphs give nothing', () => {
+  const orig = '1847 yılında. ^aaaa01\n\n1848 yılında. ^bbbb02\n\n1849 yılında. ^cccc03\n\n1850 yılında. ^dddd04\n'
+  const tr = '1847 yılında. ^aaaa01\n\nIn 1900. ^bbbb02\n\nIn 1901. ^dddd04\n'
+  const c = T.checks(tr, orig, { same: ['bbbb02'], omit: ['cccc03'], stale: { dddd04: 'x' } }, CK())
+  assert.deepStrictEqual(c, { numbers: [], footnotes: [], citations: [], glossary: [] })
+})
+
+test('checks: a missing number and an extra one; a lost footnote; a lost citation; a glossary term not carried over', () => {
+  const orig = 'Viyana 1847, 3.000 kadın.[^1] ^aaaa01\n\nKahneman [@kahneman2011] tahmin hatasından söz eder. ^bbbb02\n'
+  const tr = 'Vienna 1848, 3,000 women. ^aaaa01\n\nKahneman speaks of prediction. ^bbbb02\n'
+  const c = T.checks(tr, orig, {}, CK([{ original: 'tahmin hatası', target: 'prediction error; predictive error' }, { original: 'Viyana', target: '' }]))
+  assert.deepStrictEqual(c.numbers.map(h => [h.id, h.missing, h.extra]), [['aaaa01', ['1847'], ['1848']]])
+  assert.deepStrictEqual(c.footnotes.map(h => [h.id, h.missing, h.extra]), [['aaaa01', ['1'], []]])
+  assert.deepStrictEqual(c.citations.map(h => [h.id, h.missing]), [['bbbb02', ['kahneman2011']]])
+  assert.deepStrictEqual(c.glossary.map(h => [h.id, h.missing]), [['bbbb02', ['tahmin hatası → prediction error; predictive error']]])
+  assert.strictEqual(tr.slice(c.numbers[0].from, c.numbers[0].to), 'Vienna 1848, 3,000 women. ^aaaa01')
+  const ok = T.checks('Kahneman [@kahneman2011] speaks of predictive errors. ^bbbb02\n', 'Kahneman [@kahneman2011] tahmin hatasından söz eder. ^bbbb02\n', {}, CK([{ original: 'tahmin hatası', target: 'prediction error; predictive error' }]))
+  assert.deepStrictEqual([ok.citations, ok.glossary], [[], []])
+})
+
+test('checks: split and merged translations are compared as groups', () => {
+  const orig = 'Bir 1847 ve 1848. ^aaaa01\n\nİki 1849. ^bbbb02\n\nÜç 1850. ^cccc03\n'
+  const tr = 'One 1847, ^aaaa01\n\nand 1848. ^aaaa01-2\n\nTwo 1849 and three 1850. ^bbbb02 ^cccc03\n'
+  assert.deepStrictEqual(T.checks(tr, orig, {}, CK()).numbers, [])
+  const bad = T.checks('One 1847, ^aaaa01\n\nand 1848. ^aaaa01-2\n\nTwo 1849 and three. ^bbbb02 ^cccc03\n', orig, {}, CK()).numbers
+  assert.deepStrictEqual(bad.map(h => [h.id, h.missing]), [['bbbb02', ['1850']]])
+})
+
+test('checks: headings are checked; a term with an exact mark', () => {
+  const c = T.checks('# Chapter 2 ^hhhh01\n', '# Bölüm 3 ^hhhh01\n', {}, CK())
+  assert.deepStrictEqual(c.numbers.map(h => h.missing), [['3']])
+  const g = T.checks('Values. ^aaaa01\n', 'Değerlendirme. ^aaaa01\n', {}, CK([{ original: 'değer', target: 'value', exact: true }]))
+  assert.deepStrictEqual(g.glossary, [])
+})
+
 console.log(passed + ' passed')

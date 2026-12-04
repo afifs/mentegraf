@@ -321,6 +321,173 @@
     return trans.trim() ? copy + '\n\n' + trans : copy + '\n'
   }
 
+  // ───────── part 4a: what the translation checks read ─────────
+
+  var MARKS_RE = /\[((?:[^\[\]\n]|\[[^\[\]\n]*\])*)\]\{\.(?:orig|mark)\}/g
+  var FOOTNOTE_REF = /\[\^([^\]\s]+)\]/g
+  var CITE_RE = /(?<![\p{L}\p{N}_.])@([A-Za-z0-9_](?:[\w:.#$%&+?<>~\/-]*\w)?)/gu
+  // A text with what no check reads left out: ids, pictures, link targets, autolinks, attributes,
+  // inline code; blue and yellow marks keep their words.
+  function checkable(text) {
+    return stripIds(String(text || ''))
+      .replace(MARKS_RE, '$1')
+      .replace(/`[^`\n]*`/g, ' ')
+      .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+      .replace(/\]\([^)]*\)/g, '] ')
+      .replace(/<https?:[^>\s]*>/g, ' ')
+      .replace(/\{[^}\n]*\}/g, ' ')
+  }
+
+  // Numbers of a text, each as [value, …other readings] (canonical strings: "1000", "3.5").
+  // fmt: the text's { group, decimal }; otherFmt: the other side's, for a run both can read.
+  function readNumber(run, fmt) {
+    var g = '\\' + fmt.group, d = '\\' + fmt.decimal
+    if (new RegExp('^\\d{1,3}(?:' + g + '\\d{3})+(?:' + d + '\\d+)?$').test(run) || new RegExp('^\\d+(?:' + d + '\\d+)?$').test(run)) {
+      return String(Number(run.split(fmt.group).join('').replace(fmt.decimal, '.')))
+    }
+    return null
+  }
+  function numbersOf(text, fmt, otherFmt) {
+    var t = checkable(text).replace(FOOTNOTE_REF, ' ').replace(CITE_RE, ' ')
+    var out = [], m, re = /\d+(?:[.,:]\d+)*/g
+    while ((m = re.exec(t))) {
+      // part of a word (a2, x5b): not a number
+      var before = t.charAt(m.index - 1), after = t.charAt(m.index + m[0].length)
+      if (/[\p{L}_]/u.test(before) || /[\p{L}_]/u.test(after) && !/^(st|nd|rd|th)\b/i.test(t.slice(m.index + m[0].length))) continue
+      var v = readNumber(m[0], fmt)
+      if (v == null) { m[0].split(/[.,:]/).forEach(function (p) { out.push([String(Number(p))]) }); continue }
+      var alt = otherFmt ? readNumber(m[0], otherFmt) : null
+      out.push(alt != null && alt !== v ? [v, alt] : [v])
+    }
+    return out
+  }
+
+  // Footnote references ([^label]); a definition ([^label]: at the start of a line) is not one.
+  function footnotesOf(text) {
+    var t = checkable(text), out = new Set(), m
+    FOOTNOTE_REF.lastIndex = 0
+    while ((m = FOOTNOTE_REF.exec(t))) {
+      var start = m.index === 0 || t.charAt(m.index - 1) === '\n'
+      if (start && t.charAt(m.index + m[0].length) === ':') continue
+      out.add(m[1])
+    }
+    return out
+  }
+
+  // Citation keys and cross references (@key, @fig:x); not e-mail addresses.
+  function citationsOf(text) {
+    var t = checkable(text).replace(FOOTNOTE_REF, ' '), out = new Set(), m
+    CITE_RE.lastIndex = 0
+    while ((m = CITE_RE.exec(t))) out.add(m[1])
+    return out
+  }
+
+  // Letters folded as projectStore.foldText does: case, ı/İ/I, Turkish letters, accents, ’.
+  var FOLD = { 'ı': 'i', 'İ': 'i', 'I': 'i', 'ç': 'c', 'Ç': 'c', 'ğ': 'g', 'Ğ': 'g', 'ö': 'o', 'Ö': 'o', 'ş': 's', 'Ş': 's', 'ü': 'u', 'Ü': 'u', '’': "'", '‘': "'" }
+  function fold(s) {
+    s = String(s || '')
+    var out = ''
+    for (var i = 0; i < s.length; i++) {
+      var ch = s[i]
+      if (FOLD[ch]) { out += FOLD[ch]; continue }
+      var l = ch.toLowerCase()
+      if (l.length !== 1) { out += ch; continue }
+      var n = l.normalize('NFD')
+      out += n.length > 1 && /[̀-ͯ]/.test(n.slice(1)) ? n[0] : l
+    }
+    return out
+  }
+
+  var SOFT = { p: 'b', t: 'd', k: 'g' }
+  // Does `term` occur in `text`? Its words in order, only spaces between; the last word as the
+  // language allows (rules: Languages.termRules): exact, a prefix with a few letters of suffix
+  // (agglutinative, maxSuffix), with a softened last letter, or with one of the endings (suffixes).
+  // exact: whole words only.
+  function termFound(text, term, rules, exact) {
+    rules = rules || {}
+    var tw = fold(term).split(/\s+/).filter(Boolean)
+    if (!tw.length) return false
+    var src = fold(text), words = [], m, re = /[\p{L}\p{N}'’]+/gu
+    while ((m = re.exec(src))) words.push({ w: m[0], from: m.index, to: m.index + m[0].length })
+    var bare = function (w) { return w.replace(/['’]/g, '') }
+    function lastOk(w) {
+      var last = tw[tw.length - 1]
+      if (w === last || bare(w) === bare(last)) return true
+      if (exact) return false
+      var bw = bare(w), bl = bare(last)
+      if (rules.agglutinative) {
+        if (bw.indexOf(bl) === 0 && bw.length - bl.length <= rules.maxSuffix) return true
+        var s = rules.softening && SOFT[bl.slice(-1)]
+        if (s) { var soft = bl.slice(0, -1) + s; if (bw.indexOf(soft) === 0 && bw.length - soft.length <= rules.maxSuffix) return true }
+      }
+      if (rules.suffixes && w.indexOf(last) === 0) return rules.suffixes.indexOf(w.slice(last.length)) >= 0
+      return false
+    }
+    for (var i = 0; i + tw.length <= words.length; i++) {
+      var ok = true
+      for (var k = 0; k < tw.length - 1 && ok; k++) {
+        if (bare(words[i + k].w) !== bare(tw[k])) ok = false
+        else if (!/^\s+$/.test(src.slice(words[i + k].to, words[i + k + 1].from))) ok = false
+      }
+      if (ok && lastOk(words[i + tw.length - 1].w)) return true
+    }
+    return false
+  }
+
+  // The four checks of a chapter (numbers, footnote references, citations, glossary terms), over
+  // the translated paragraphs only: not untranslated, missing, omitted, as is, or changed in the
+  // Original (stale). A group is an Original paragraph with every Translation block of its root; a
+  // merged block is compared with all the Original paragraphs it holds, reported under the first.
+  // opts: { origFmt, fmt (Translation), origRules, transRules, terms: [{ original, target, exact }] }.
+  // Returns { numbers, footnotes, citations, glossary }: [{ from, to, id, missing: [], extra: [] }].
+  function checks(trans, orig, marks, opts) {
+    marks = marks || {}; opts = opts || {}
+    var same = new Set(marks.same || []), stale = marks.stale && typeof marks.stale === 'object' ? marks.stale : {}
+    var tb = blocks(trans), ob = blocks(orig), out = { numbers: [], footnotes: [], citations: [], glossary: [] }
+    var byRoot = {}, origOf = {}, order = []
+    tb.forEach(function (b) { b.ids.forEach(function (id) { var r = rootOf(id); (byRoot[r] = byRoot[r] || []).indexOf(b) < 0 && byRoot[r].push(b) }) })
+    ob.forEach(function (o) { if (o.ids.length) { var r = rootOf(o.ids[0]); origOf[r] = o; order.push(r) } })
+    var done = new Set()
+    var terms = (opts.terms || []).filter(function (t) { return t && String(t.original || '').trim() && String(t.target || '').trim() })
+    order.forEach(function (root) {
+      if (done.has(root)) return
+      var mine = byRoot[root] || []
+      if (!mine.length || mine.every(function (b) { return !bodyOf(b.text).trim() })) return
+      // the group: every root the blocks hold, and every block of those roots
+      var roots = [], blocksIn = []
+      var addRoot = function (r) { if (roots.indexOf(r) < 0 && origOf[r]) { roots.push(r); (byRoot[r] || []).forEach(function (b) { if (blocksIn.indexOf(b) < 0) { blocksIn.push(b); b.ids.forEach(function (id) { addRoot(rootOf(id)) }) } }) } }
+      addRoot(root)
+      roots.forEach(function (r) { done.add(r) })
+      if (roots.some(function (r) { return same.has(r) || r in stale })) return
+      var o = origOf[root]
+      if (roots.length === 1 && mine.length === 1 && mine[0].ids.length === 1 && mine[0].ids[0] === root && norm(plain(bodyOf(mine[0].text))) === norm(bodyOf(o.text))) return
+      blocksIn.sort(function (a, b) { return a.from - b.from })
+      var otext = roots.map(function (r) { return bodyOf(origOf[r].text) }).join('\n\n')
+      var ttext = blocksIn.map(function (b) { return bodyOf(b.text) }).join('\n\n')
+      var place = { from: blocksIn[0].from, to: blocksIn[blocksIn.length - 1].to, id: root }
+      var hit = function (list, missing, extra) { if (missing.length || extra.length) list.push(Object.assign({ missing: missing, extra: extra }, place)) }
+      // numbers: a value is there when any of its readings is
+      var on = numbersOf(otext, opts.origFmt || {}, opts.fmt), tn = numbersOf(ttext, opts.fmt || {}, opts.origFmt)
+      var all = function (list) { var s = new Set(); list.forEach(function (n) { n.forEach(function (v) { s.add(v) }) }); return s }
+      var oset = all(on), tset = all(tn)
+      var lost = function (list, other) { var seen = new Set(), res = []; list.forEach(function (n) { if (!n.some(function (v) { return other.has(v) }) && !seen.has(n[0])) { seen.add(n[0]); res.push(n[0]) } }); return res }
+      hit(out.numbers, lost(on, tset), lost(tn, oset))
+      var diff = function (a, b) { return Array.from(a).filter(function (x) { return !b.has(x) }) }
+      var of = footnotesOf(otext), tf = footnotesOf(ttext)
+      hit(out.footnotes, diff(of, tf), diff(tf, of))
+      var oc = citationsOf(otext), tc = citationsOf(ttext)
+      hit(out.citations, diff(oc, tc), diff(tc, oc))
+      var gl = []
+      terms.forEach(function (t) {
+        if (!termFound(otext, t.original, opts.origRules, !!t.exact)) return
+        var targets = String(t.target).split(';').map(function (x) { return x.trim() }).filter(Boolean)
+        if (!targets.some(function (x) { return termFound(ttext, x, opts.transRules, !!t.exact) })) gl.push(String(t.original).trim() + ' → ' + String(t.target).trim())
+      })
+      hit(out.glossary, gl, [])
+    })
+    return out
+  }
+
   // ───────── part 3: re-importing the Original ─────────
 
   // Older projects read a heading and the paragraph right under it (no blank line between) as one
@@ -496,6 +663,7 @@
   }
 
   return {
+    checks: checks, checkable: checkable, numbersOf: numbersOf, footnotesOf: footnotesOf, citationsOf: citationsOf, fold: fold, termFound: termFound,
     align: align, dropStrayIds: dropStrayIds, pairBareBlocks: pairBareBlocks, applyChanges: applyChanges, similarity: similarity, plain: plain,
     progress: progress, omitBlocks: omitBlocks, restoreBlock: restoreBlock,
     untranslatedRanges: untranslatedRanges, maskUntranslated: maskUntranslated,

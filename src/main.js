@@ -9,6 +9,7 @@ const Compiler = require('./compiler')
 const Obsidian = require('./obsidian')
 const Dictionary = require('./dictionary')
 const TranslationStore = require('./translationStore')
+const Lookup = require('./lookup')
 const TranslationCore = require('./translationCore')
 const UI_TEXT = { tr: require('./lang/tr.json'), en: require('./lang/en.json') }
 
@@ -495,6 +496,20 @@ ipcMain.handle('translation-progress', (event, opts) => {
       marks: o.marks && typeof o.marks === 'object' ? o.marks : {}
     })
   } catch (e) { return { chapters: {}, error: e.message } }
+})
+
+// The glossary of a translation project (translation/glossary.json; written at once, on its own).
+ipcMain.handle('glossary-get', () => {
+  if (!isTranslationProject()) return { terms: [], error: 'not-translation' }
+  try { return TranslationStore.readGlossary(currentDir) } catch (e) { return { terms: [], error: e.message } }
+})
+ipcMain.handle('glossary-set', (event, terms) => {
+  if (!isTranslationProject()) return { terms: [], error: 'not-translation' }
+  try { return TranslationStore.writeGlossary(currentDir, Array.isArray(terms) ? terms : []) } catch (e) { return { terms: [], error: e.message } }
+})
+ipcMain.handle('glossary-suggest', () => {
+  if (!isTranslationProject()) return { items: [], error: 'not-translation' }
+  try { return TranslationStore.glossarySuggestions(currentDir) } catch (e) { return { items: [], error: e.message } }
 })
 
 ipcMain.handle('fragment-stats', (event, paths) => {
@@ -992,6 +1007,9 @@ ipcMain.handle('spell-menu', (event, info) => new Promise((resolve) => {
   items.push({ label: uiText('ctxAddToDictionary'), enabled: !!currentDir, click: add('dictionary') })
   items.push({ label: uiText('ctxIgnoreInProject'), enabled: !!currentDir, click: add('ignore') })
   if (!currentDir) items.push({ label: uiText('ctxSaveFirst'), enabled: false })
+  freshPick(null)
+  const look = lookupItems(word, 'trans', null)
+  if (look.length) { items.push({ type: 'separator' }); look.forEach(x => items.push(x)) }
   items.push({ type: 'separator' })
   items.push({ label: uiText('ctxCut'), role: 'cut', enabled: !!i.hasSelection })
   items.push({ label: uiText('ctxCopy'), role: 'copy', enabled: !!i.hasSelection })
@@ -1004,6 +1022,36 @@ ipcMain.handle('spell-menu', (event, info) => new Promise((resolve) => {
 
 ipcMain.handle('spell-words-get', () => loadedWords.slice())
 
+// "Look up" (lookup.js) and "Add to the glossary" in a translation project. Just before the menu the
+// renderer sends the word it picked (the selection, or the word under the pointer) and its pane.
+let lookupPick = null
+ipcMain.on('lookup-context', (event, o) => {
+  lookupPick = o && typeof o === 'object' ? { word: String(o.word || '').slice(0, 100), side: o.side === 'orig' ? 'orig' : 'trans', at: Date.now(), wc: event.sender.id } : null
+  event.returnValue = true
+})
+function translationLangs() {
+  if (!isTranslationProject()) return null
+  try {
+    const t = JSON.parse(fs.readFileSync(path.join(currentDir, ProjectStore.MANIFEST), 'utf8')).translation || {}
+    return { orig: t.originalLang || 'tr', target: t.targetLang || 'en' }
+  } catch (e) { return null }
+}
+function lookupItems(word, side, wc) {
+  const langs = translationLangs()
+  word = String(word || '').trim()
+  if (!langs || !word) return []
+  const lang = side === 'orig' ? langs.orig : langs.target, other = side === 'orig' ? langs.target : langs.orig
+  const links = Lookup.linksFor(word, lang, other), out = []
+  if (links.length) out.push({ label: uiText('ctxLookup'), submenu: links.map(l => ({ label: l.label, click: () => require('electron').shell.openExternal(l.url) })) })
+  if (side === 'orig' && wc) out.push({ label: uiText('ctxGlossaryAdd'), click: () => { if (!wc.isDestroyed()) wc.send('glossary-add', word) } })
+  return out
+}
+function freshPick(wc) {
+  const p = lookupPick && Date.now() - lookupPick.at < 1500 && (!wc || lookupPick.wc === wc.id) ? lookupPick : null
+  lookupPick = null
+  return p
+}
+
 function attachContextMenu(wc) {
   wc.on('context-menu', (event, params) => {
     const items = []
@@ -1015,6 +1063,8 @@ function attachContextMenu(wc) {
     } else if (params.selectionText && params.selectionText.trim()) {
       items.push({ label: uiText('ctxCopy'), role: 'copy', enabled: !!f.canCopy })
     }
+    const pick = freshPick(wc), look = pick ? lookupItems(pick.word, pick.side, wc) : []
+    if (look.length) { if (items.length) items.push({ type: 'separator' }); look.forEach(x => items.push(x)) }
     if (!items.length) return
     Menu.buildFromTemplate(items).popup({ window: BrowserWindow.fromWebContents(wc) || undefined })
   })

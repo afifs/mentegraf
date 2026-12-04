@@ -15,6 +15,7 @@ const path = require('path')
 const ProjectStore = require('./projectStore')
 const ProjectFormat = require('./projectFormat')
 const T = require('./translationCore')
+const Languages = require('./languages')
 const { stripFrontMatter } = require('./compiler')
 
 const DEFAULT_TYPES = require('./config/categories.json')
@@ -172,21 +173,127 @@ function progress(dir, opts) {
   const marks = opts.marks && typeof opts.marks === 'object' ? opts.marks : {}
   const saved = ProjectStore.translationMarks(dir) || {}
   const chapters = {}
+  // the checks of part 4a: each side read with its language's rules
+  const langs = langsOf(dir)
+  const checkOpts = {
+    origFmt: Languages.numberFormat(langs.orig), fmt: Languages.numberFormat(langs.target),
+    origRules: Languages.termRules(langs.orig), transRules: Languages.termRules(langs.target),
+    terms: Array.isArray(opts.glossary) ? opts.glossary : readGlossary(dir).terms
+  }
   Object.keys(saved).forEach(rel => {
     let orig = null, text = typeof overrides[rel] === 'string' ? overrides[rel] : null
     try { orig = fs.readFileSync(path.join(dir, 'original', rel), 'utf8') } catch (e) { return }
     if (text == null) { try { text = fs.readFileSync(path.join(dir, rel), 'utf8') } catch (e) { text = '' } }
     text = text.replace(/\r\n/g, '\n')
-    const p = T.progress(text, orig.replace(/\r\n/g, '\n'), marks[rel] || saved[rel] || {})
+    const m = marks[rel] || saved[rel] || {}, o = orig.replace(/\r\n/g, '\n')
+    const p = T.progress(text, o, m)
+    const c = T.checks(text, o, m, checkOpts)
+    const at = h => Object.assign(place(text, h.from, h.to), { id: h.id, missing: h.missing, extra: h.extra })
     chapters[rel] = {
       total: p.total, done: p.done,
       untranslated: p.untranslated.map(u => Object.assign(place(text, u.from, u.to), { id: u.id })),
       stale: p.stale.map(u => Object.assign(place(text, u.from, u.to), { id: u.id })),
       removed: p.removed.map(u => Object.assign(place(text, u.from, u.to), { id: u.id })),
-      missing: p.missing.map(m => Object.assign(place(text, m.at, m.at), { id: m.id }))
+      missing: p.missing.map(m => Object.assign(place(text, m.at, m.at), { id: m.id })),
+      numbers: c.numbers.map(at), footnotes: c.footnotes.map(at), citations: c.citations.map(at), glossary: c.glossary.map(at)
     }
   })
   return { chapters }
+}
+
+// ───────── glossary (part 4a) ─────────
+//
+// translation/glossary.json: { version: 1, terms: [{ id, original, target, note, exact }] }. target may
+// hold several translations separated by ";". Written at once, on its own (not with the project).
+
+function glossaryFile(dir) { return path.join(dir, 'translation', 'glossary.json') }
+
+function langsOf(dir) {
+  try {
+    const t = JSON.parse(fs.readFileSync(path.join(dir, ProjectStore.MANIFEST), 'utf8')).translation || {}
+    return { orig: t.originalLang || 'tr', target: t.targetLang || 'en' }
+  } catch (e) { return { orig: 'tr', target: 'en' } }
+}
+
+function cleanTerms(list) {
+  const taken = new Set()
+  return (Array.isArray(list) ? list : []).filter(t => t && typeof t === 'object' && String(t.original || '').trim()).map(t => {
+    let id = typeof t.id === 'string' && /^g[a-z0-9]+$/.test(t.id) && !taken.has(t.id) ? t.id : ''
+    while (!id || taken.has(id)) id = 'g' + T.randomId()
+    taken.add(id)
+    return { id, original: String(t.original).trim(), target: String(t.target || '').trim(), note: String(t.note || ''), exact: !!t.exact }
+  })
+}
+
+function readGlossary(dir) {
+  let data = null
+  try { data = JSON.parse(fs.readFileSync(glossaryFile(dir), 'utf8')) } catch (e) { data = null }
+  return { version: 1, terms: cleanTerms(data && data.terms) }
+}
+
+// Write the whole list: sorted by the Original term, the first of terms that fold to the same kept.
+// The file before is kept in the text backups.
+function writeGlossary(dir, terms) {
+  const lang = langsOf(dir).orig, seen = new Set()
+  const list = cleanTerms(terms).filter(t => { const k = T.fold(t.original); if (seen.has(k)) return false; seen.add(k); return true })
+  list.sort((a, b) => a.original.localeCompare(b.original, lang, { sensitivity: 'base' }))
+  const file = glossaryFile(dir), text = JSON.stringify({ version: 1, terms: list }, null, 2) + '\n'
+  let old = null
+  try { old = fs.readFileSync(file, 'utf8') } catch (e) { old = null }
+  if (old !== text) {
+    if (old != null) ProjectStore.backupText(dir, 'translation/glossary.json', old)
+    fs.mkdirSync(path.dirname(file), { recursive: true })
+    ProjectStore.atomicWrite(file, text)
+  }
+  return { terms: list }
+}
+
+// Words that start a phrase rather than end a term ("buna yokluksal (İng. absential)").
+const FUNCTION_WORDS = new Set(['ve', 'ile', 'veya', 'ya', 'bir', 'bu', 'su', 'o', 'buna', 'bunu', 'olarak', 'de', 'da', 'ki', 'gibi', 'and', 'or', 'the', 'a', 'an', 'of'])
+
+// Glossary suggestions: concept and term nodes of the Original project (its map; read only) and
+// the "(İng. …)" pairs of the Original copy's texts. Terms already in the glossary are left out.
+// Returns { items: [{ original, target, source: 'text'|'map', context }] }.
+function glossarySuggestions(dir) {
+  const have = new Set(readGlossary(dir).terms.map(t => T.fold(t.original)))
+  const items = [], byKey = new Map()
+  const add = (it) => {
+    const k = T.fold(it.original).trim()
+    if (!k || have.has(k)) return
+    if (byKey.has(k)) { const o = byKey.get(k); if (it.source === 'text' && o.source !== 'text') Object.assign(o, it); return }
+    byKey.set(k, it); items.push(it)
+  }
+  let info = null
+  try { info = JSON.parse(fs.readFileSync(path.join(dir, 'original', 'original.json'), 'utf8')) } catch (e) { info = null }
+  // the texts
+  const hint = Languages.glossHint(langsOf(dir).orig)
+  if (hint && info) {
+    (info.chapters || []).forEach(c => {
+      if (!c.file || c.gone) return
+      let text = ''
+      try { text = T.stripIds(fs.readFileSync(path.join(dir, 'original', c.file), 'utf8')) } catch (e) { return }
+      hint.lastIndex = 0
+      let m
+      while ((m = hint.exec(text))) {
+        const before = text.slice(Math.max(0, m.index - 80), m.index)
+        const tail = /([\p{L}\p{N}'’-]+(?:[ \t]+[\p{L}\p{N}'’-]+)?)[ \t]*$/u.exec(before.split('\n').pop())
+        if (!tail) continue
+        let words = tail[1].split(/[ \t]+/)
+        if (words.length === 2 && FUNCTION_WORDS.has(T.fold(words[0]))) words = words.slice(1)
+        add({ original: words.join(' '), target: m[1].trim(), source: 'text', context: before.split('\n').pop().slice(-60) + m[0] })
+      }
+    })
+  }
+  // the map
+  const mapItems = []
+  if (info && info.origin && info.origin.kind === 'mentegraf') {
+    try {
+      const orig = ProjectStore.readProject(path.resolve(dir, info.origin.path)).project      // reads only
+      orig.elements.nodes.forEach(n => { if (n.data && (n.data.type === 'concept' || n.data.type === 'term') && n.data.label) mapItems.push(String(n.data.label).trim()) })
+    } catch (e) { /* the Original moved: no map suggestions */ }
+  }
+  mapItems.sort((a, b) => a.localeCompare(b, langsOf(dir).orig)).forEach(label => add({ original: label, target: '', source: 'map', context: '' }))
+  return { items }
 }
 
 // ───────── re-importing the Original (part 3) ─────────
@@ -339,4 +446,4 @@ function reimport(dir, opts) {
   return { summary }
 }
 
-module.exports = { fromProject, fromMarkdown, prepare, progress, reimport }
+module.exports = { fromProject, fromMarkdown, prepare, progress, reimport, readGlossary, writeGlossary, glossarySuggestions }

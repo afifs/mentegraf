@@ -381,4 +381,49 @@ test('reimport, an older project: a heading with a picture right under it is not
   assert.ok(/^# Sezgi \^[a-z0-9]+\n!\[Resim\]\(assets\/x\.png\)\{#res:x\}\n/.test(read(dir, rel)), read(dir, rel))
 })
 
+test('glossary: an absent file is empty; writing sorts, drops duplicates, keeps a backup of the old file', () => {
+  const orig = original(), dir = path.join(tmp(), 'Book')
+  TS.fromProject(orig, dir, { targetLang: 'en' })
+  assert.deepStrictEqual(TS.readGlossary(dir), { version: 1, terms: [] })
+  TS.writeGlossary(dir, [{ original: 'Sezgi', target: 'intuition' }, { original: 'ehven', target: 'satisficing', exact: 1 }, { original: 'EHVEN', target: 'x' }])
+  const g = TS.readGlossary(dir)
+  assert.deepStrictEqual(g.terms.map(t => [t.original, t.target, t.exact]), [['ehven', 'satisficing', true], ['Sezgi', 'intuition', false]])
+  assert.ok(g.terms.every(t => /^g[a-z0-9]+$/.test(t.id) && t.note === ''))
+  TS.writeGlossary(dir, g.terms.slice(1))
+  assert.ok(fs.readdirSync(path.join(dir, '.mentegraf', 'backups', 'text')).some(n => n.startsWith('translation__glossary')))
+  fs.writeFileSync(path.join(dir, 'translation', 'glossary.json'), '{ broken')
+  assert.deepStrictEqual(TS.readGlossary(dir).terms, [])
+})
+
+test('glossary suggestions: concept and term nodes of the Original, "(İng. …)" pairs, nothing already there, the Original only read', () => {
+  const orig = original()
+  const p = Store.readProject(orig).project
+  p.elements.nodes.push({ data: { id: 'k1', label: 'Bedensel işaret', type: 'concept', description: '', notes: '', tags: [] } })
+  p.elements.nodes.push({ data: { id: 'k2', label: 'Ehven', type: 'term', description: '', notes: '', tags: [] } })
+  Store.writeProject(orig, p)
+  Store.writeFragments(orig, [{ path: 'manuscript/sezgi.md', text: '# Sezgi\n\nBuna bedensel işaret (İng. *somatic marker*) denir; buna yokluksal (İng. _absential_) da.\n' }])
+  const dir = path.join(tmp(), 'Book')
+  TS.fromProject(orig, dir, { targetLang: 'en' })
+  TS.writeGlossary(dir, [{ original: 'ehven', target: 'satisficing' }])
+  const before = snapshot(orig)
+  const s = TS.glossarySuggestions(dir).items
+  assert.deepStrictEqual(snapshot(orig), before)
+  assert.deepStrictEqual(s.map(x => [x.original, x.target, x.source]), [['bedensel işaret', 'somatic marker', 'text'], ['yokluksal', 'absential', 'text']])
+  assert.ok(s[0].context.includes('Buna bedensel işaret'))
+})
+
+test('progress: number, footnote, citation and glossary hits of translated paragraphs', () => {
+  const orig = original(), dir = path.join(tmp(), 'Book')
+  Store.writeFragments(orig, [{ path: 'manuscript/giris.md', text: '# Giriş\n\n1847 yılında ehven olanı seçtik.\n' }])
+  TS.fromProject(orig, dir, { targetLang: 'en' })
+  const rel = 'manuscript/giris.md'
+  fs.writeFileSync(path.join(dir, rel), read(dir, rel).replace('1847 yılında ehven olanı seçtik.', 'In 1848 we chose the good enough.'))
+  TS.writeGlossary(dir, [{ original: 'ehven', target: 'satisficing' }])
+  const c = TS.progress(dir, {}).chapters[rel]
+  assert.deepStrictEqual(c.numbers.map(h => [h.line, h.missing, h.extra]), [[3, ['1847'], ['1848']]])
+  assert.deepStrictEqual(c.glossary.map(h => h.missing), [['ehven → satisficing']])
+  assert.deepStrictEqual([c.footnotes, c.citations], [[], []])
+  assert.deepStrictEqual(TS.progress(dir, { glossary: [] }).chapters[rel].glossary, [])
+})
+
 console.log(passed + ' passed' + (process.exitCode ? ', some FAILED' : ''))

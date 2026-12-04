@@ -26,6 +26,11 @@
     rules: rules,
     style: function () { return {} },
     // Turkish books are checked in Turkish and US English together (English terms are not marked)
-    spellCodes: function () { return ['tr', 'en-US'] }
+    spellCodes: function () { return ['tr', 'en-US'] },
+    // translation checks (translationCore): 1.000,5; terms take up to five letters of suffixes,
+    // a final p/ç/t/k may soften (kitap → kitabı); "(İng. *somatic marker*)" gives a term's English
+    numberFormat: { group: '.', decimal: ',' },
+    terms: { agglutinative: true, maxSuffix: 5, softening: true, suffixes: [] },
+    glossHint: /\(İng\.\s+[*_]?([^)*_,]+?)[*_]?\s*(?:,[^)]*)?\)/gu
   }
 })

@@ -263,6 +263,20 @@ var Audit = (function () {
         var kr = 'tr:r:' + ch.path
         out.push({ sub: 'trans', key: kr, node: ch.node, group: ch.node, hits: p.removed.map(place), text: L('au_trans_removed').replace('%n', p.removed.length), done: keyOk(kr) })
       }
+      // part 4a: numbers, footnote references, citations, glossary terms of translated paragraphs
+      ;[['numbers', 'n'], ['footnotes', 'f'], ['citations', 'c'], ['glossary', 'g']].forEach(function (c) {
+        var list = p[c[0]]
+        if (!list || !list.length) return
+        var details = []
+        list.forEach(function (h) {
+          ;(h.missing || []).forEach(function (x) { details.push(x) })
+          ;(h.extra || []).forEach(function (x) { details.push('+' + x) })
+        })
+        var d = details.slice(0, 3).join(', ') + (details.length > 3 ? ', …' : '')
+        var k = 'tr:' + c[1] + ':' + ch.path
+        out.push({ sub: 'trans', key: k, node: ch.node, group: ch.node, hits: list.map(place),
+          text: L('au_trans_' + c[0]).replace('%n', list.length).replace('%d', d), done: keyOk(k) })
+      })
     })
     return out
   }

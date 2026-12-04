@@ -21,6 +21,7 @@ var Translation = (function () {
     info = on ? (translation || {}) : null
     document.body.classList.toggle('translation', on)
     if (!bound) bind()
+    if (window.GlossaryPanel) GlossaryPanel.show(on)
     if (!on) { if (window.Writer) Writer.closeOriginal(); return }
     // The book is in the Translation's language: spelling, checks and export follow it (projects
     // made before this rule kept the Original's language in their settings).
@@ -37,6 +38,22 @@ var Translation = (function () {
   function bind() {
     bound = true
     addButtons()
+    // a right click in either pane: the main process's menu gets the word to look up (the
+    // selection, or the word under the pointer) and the pane it is in
+    document.addEventListener('contextmenu', function (e) {
+      if (!on || !window.mentegraf || !window.mentegraf.lookupContext) return
+      var ed = e.target && e.target.closest ? e.target.closest('.cm-editor') : null
+      var view = ed ? CM.EditorView.findFromDOM(ed) : null
+      if (!view) return
+      var st = view.state, sel = st.selection.main, word = ''
+      if (!sel.empty) word = st.sliceDoc(sel.from, sel.to)
+      else {
+        var pos = view.posAtCoords({ x: e.clientX, y: e.clientY }), r = pos != null ? st.wordAt(pos) : null
+        if (r) word = st.sliceDoc(r.from, r.to)
+      }
+      word = TC.stripIds(TC.plain(word)).replace(/\s+/g, ' ').trim().slice(0, 100)
+      window.mentegraf.lookupContext({ word: word, side: st.readOnly ? 'orig' : 'trans' })
+    }, true)
     Writer.onOpen(function (node, path) {
       if (!on) return
       var main = $('main')

@@ -12,6 +12,12 @@ contextBridge.exposeInMainWorld('mentegraf', {
   fragmentRead: (p) => ipcRenderer.invoke('fragment-read', p),
   fragmentStats: (paths) => ipcRenderer.invoke('fragment-stats', paths),
   translationProgress: (opts) => ipcRenderer.invoke('translation-progress', opts),
+  glossaryGet: () => ipcRenderer.invoke('glossary-get'),
+  glossarySet: (terms) => ipcRenderer.invoke('glossary-set', terms),
+  glossarySuggest: () => ipcRenderer.invoke('glossary-suggest'),
+  // the word a right click picked, sent before the menu opens (synchronous, so it is there in time)
+  lookupContext: (o) => ipcRenderer.sendSync('lookup-context', o),
+  onGlossaryAdd: (cb) => ipcRenderer.on('glossary-add', (e, word) => cb(word)),
   textSearch: (query, opts) => ipcRenderer.invoke('text-search', query, opts),
   textMentions: (terms, opts) => ipcRenderer.invoke('text-mentions', terms, opts),
   textVariants: (opts) => ipcRenderer.invoke('text-variants', opts),

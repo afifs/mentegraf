@@ -15,5 +15,13 @@
   function get(code) { return modules[code] || modules.tr }
   function codes() { return ORDER.filter(function (c) { return modules[c] }) }
   function styleFor(code, saved) { return get(code).style(saved) }
-  return { get: get, codes: codes, styleFor: styleFor }
+  // Rules of the translation checks. A language with no module (or a module with no rule) gets
+  // the defaults: 1,000.5 and terms matched as whole words; no falling back to Turkish here.
+  function numberFormat(code) { var m = modules[code]; return Object.assign({ group: ',', decimal: '.' }, m && m.numberFormat) }
+  function termRules(code) {
+    var m = modules[code], t = (m && m.terms) || {}
+    return { agglutinative: !!t.agglutinative, maxSuffix: t.maxSuffix || 0, softening: !!t.softening, suffixes: (t.suffixes || []).slice() }
+  }
+  function glossHint(code) { var m = modules[code]; return m && m.glossHint ? new RegExp(m.glossHint.source, m.glossHint.flags) : null }
+  return { get: get, codes: codes, styleFor: styleFor, numberFormat: numberFormat, termRules: termRules, glossHint: glossHint }
 })
