@@ -518,5 +518,13 @@
   "au_trans": "Translation",
   "au_transTip": "Work left in the translation",
   "au_trans_untranslated": "Paragraphs not yet translated: %n",
-  "au_trans_missing": "Paragraphs lost in the Translation (click them in the Original and press ↶): %n"
+  "au_trans_missing": "Paragraphs lost in the Translation (click them in the Original and press ↶): %n",
+  "origAcceptTip": "Seen the change from the Original: remove the blue mark (the paragraph still counts as untranslated)",
+  "trStaleTip": "The Original changed; the old words the translation follows:\n%s",
+  "trRemovedTip": "This paragraph is no longer in the Original. ⊘ removes it; mark the work-queue item “intended” to keep it.",
+  "trUpdatedTip": "Updated: the translation now follows this paragraph's changed Original (removes the orange mark).",
+  "trUpdated": "The paragraph counts as up to date.",
+  "trNotStale": "This paragraph's Original has not changed.",
+  "au_trans_stale": "Paragraphs whose Original changed, translation to look at again: %n",
+  "au_trans_removed": "Paragraphs no longer in the Original: %n"
 }

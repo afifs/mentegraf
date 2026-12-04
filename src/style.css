@@ -508,3 +508,5 @@ body.translation #main.writing #writer{width:100%}
 .cm-line.tr-omit{opacity:.45;text-decoration:line-through}
 #wToolbar .tr-cmd{display:none}
 body.translation #wToolbar .tr-cmd{display:inline-block}
+.cm-line.tr-stale{box-shadow:inset 3px 0 0 #d08a2e}
+.cm-line.tr-removed{box-shadow:inset 3px 0 0 #b5483b}

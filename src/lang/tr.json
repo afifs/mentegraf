@@ -518,5 +518,13 @@
   "au_trans": "Çeviri",
   "au_transTip": "Çeviride kalan iş",
   "au_trans_untranslated": "Çevrilmemiş paragraf: %n",
-  "au_trans_missing": "Çeviride kaybolmuş paragraf (Orijinal'de tıklayıp ↶ ile geri getirin): %n"
+  "au_trans_missing": "Çeviride kaybolmuş paragraf (Orijinal'de tıklayıp ↶ ile geri getirin): %n",
+  "origAcceptTip": "Orijinal'den gelen değişikliği gördüm: mavi işareti kaldır (paragraf çevrilmemiş sayılmaya devam eder)",
+  "trStaleTip": "Orijinal değişti; çevirinin dayandığı eski metin:\n%s",
+  "trRemovedTip": "Bu paragraf Orijinal'de artık yok. Kaldırmak için ⊘, tutmak için iş listesinde “bilinçli”.",
+  "trUpdatedTip": "Güncelledim: çeviri bu paragrafın değişen Orijinal'ine uyduruldu (turuncu işareti kaldır).",
+  "trUpdated": "Paragraf güncel sayılıyor.",
+  "trNotStale": "Bu paragrafın Orijinal'i değişmedi.",
+  "au_trans_stale": "Orijinal'i değişen, çevirisine yeniden bakılacak paragraf: %n",
+  "au_trans_removed": "Orijinal'de artık olmayan paragraf: %n"
 }

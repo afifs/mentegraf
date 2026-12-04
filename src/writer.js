@@ -92,6 +92,10 @@ var Writer = (function () {
       '.cm-hl-end': { fontSize: '0', cursor: 'pointer' },
       '.cm-hl-end::after': { content: "'✓'", fontSize: '11px', fontFamily: "'DM Sans', sans-serif", fontWeight: '700', color: '#8a6d00', background: 'rgba(255,214,0,0.55)', borderRadius: '8px', padding: '0 5px', marginLeft: '2px', verticalAlign: '2px' },
       '.cm-hl-end:hover::after': { background: '#e0b800', color: '#fff' },
+      // blue: a change that came from the Original (translation projects)
+      '.cm-orig': { backgroundColor: 'rgba(79,127,168,0.22)', borderRadius: '2px' },
+      '.cm-orig-end::after': { color: '#2f5f88', background: 'rgba(79,127,168,0.35)' },
+      '.cm-orig-end:hover::after': { background: '#4f7fa8', color: '#fff' },
       '.cm-idx': { borderBottom: '1.5px dotted #3f7fa8' },
       '.cm-idx-k': { borderBottom: '1.5px dotted #7a68b3' },
       '.cm-idx-tag': { color: 'var(--dim)', fontFamily: "'DM Sans', sans-serif", fontSize: '0.72em' },
@@ -266,30 +270,35 @@ var Writer = (function () {
 
   // ───────── highlighted changes: [text]{.mark} ─────────
   // Text wrapped as [..]{.mark} (a highlight in Word) is a change waiting to be read.
-  // Accepting it removes the wrapper and keeps the words.
+  // Accepting it removes the wrapper and keeps the words. In a translation project [..]{.orig}
+  // (blue) is the same for a change that came from the Original (translation.js); both
+  // wrappers are as long, so the same tools accept and visit them.
 
-  var MARK_RE = /\[((?:[^\[\]\n]|\[[^\[\]\n]*\])*)\]\{\.mark\}/g
+  var MARK_RE = /\[((?:[^\[\]\n]|\[[^\[\]\n]*\])*)\]\{\.(mark|orig)\}/g
 
   function marksInText(text, offset) {
     var out = [], m
     MARK_RE.lastIndex = 0
-    while ((m = MARK_RE.exec(text))) out.push({ from: offset + m.index, to: offset + m.index + m[0].length, inner: m[1] })
+    while ((m = MARK_RE.exec(text))) out.push({ from: offset + m.index, to: offset + m.index + m[0].length, inner: m[1], kind: m[2] })
     return out
   }
   function marksIn(st) { return marksInText(st.doc.toString(), 0) }
 
   function hlPlugin() {
-    var body = CM.Decoration.mark({ class: 'cm-hl' }), open = CM.Decoration.mark({ class: 'cm-hl-open' })
+    var deco = {
+      mark: { body: CM.Decoration.mark({ class: 'cm-hl' }), open: CM.Decoration.mark({ class: 'cm-hl-open' }), end: 'cm-hl-end' },
+      orig: { body: CM.Decoration.mark({ class: 'cm-orig' }), open: CM.Decoration.mark({ class: 'cm-hl-open cm-orig-open' }), end: 'cm-hl-end cm-orig-end' }
+    }
     function find(v) {
       var ranges = []
       v.visibleRanges.forEach(function (r) {
         for (var pos = r.from; pos <= r.to;) {
           var l = v.state.doc.lineAt(pos)
-          if (l.text.indexOf('{.mark}') >= 0) marksInText(l.text, l.from).forEach(function (m) {
-            var endAt = m.to - 8
-            ranges.push(open.range(m.from, m.from + 1))
-            if (endAt > m.from + 1) ranges.push(body.range(m.from + 1, endAt))
-            ranges.push(CM.Decoration.mark({ class: 'cm-hl-end', attributes: { title: L('markAcceptTip') } }).range(endAt, m.to))
+          if (l.text.indexOf('{.mark}') >= 0 || l.text.indexOf('{.orig}') >= 0) marksInText(l.text, l.from).forEach(function (m) {
+            var endAt = m.to - 8, d = deco[m.kind] || deco.mark
+            ranges.push(d.open.range(m.from, m.from + 1))
+            if (endAt > m.from + 1) ranges.push(d.body.range(m.from + 1, endAt))
+            ranges.push(CM.Decoration.mark({ class: d.end, attributes: { title: L(m.kind === 'orig' ? 'origAcceptTip' : 'markAcceptTip') } }).range(endAt, m.to))
           })
           pos = l.to + 1
         }

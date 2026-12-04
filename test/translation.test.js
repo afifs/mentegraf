@@ -177,4 +177,17 @@ test('bring back: the paragraph clicked in the Original returns after the one be
   assert.strictEqual(v.state.doc.toString(), 'One. ^aaaa01\n\nİki. ^bbbb02\n\nThree. ^cccc03\n')
 })
 
+// ───────── part 3: changed Original ─────────
+test('updated: the record of a changed Original goes; other marks stay', () => {
+  chapterWith('One. ^aaaa01\n\nTwo. ^bbbb02\n', 0)
+  chapter._d.trMarks = { same: [], omit: [], stale: { aaaa01: 'Eski bir.', bbbb02: 'Eski iki.' } }
+  ctx.Translation.toggleSame()
+  assert.strictEqual(JSON.stringify(chapter.data('trMarks').stale), JSON.stringify({ aaaa01: 'Eski bir.', bbbb02: 'Eski iki.' }), 'as is keeps the records')
+  ctx.Translation.updated()
+  assert.strictEqual(JSON.stringify(chapter.data('trMarks').stale), JSON.stringify({ bbbb02: 'Eski iki.' }))
+  flashed = ''
+  ctx.Translation.updated()
+  assert.strictEqual(flashed, 'trNotStale')
+})
+
 console.log(passed + ' passed' + (process.exitCode ? ', some FAILED' : ''))

@@ -253,6 +253,16 @@ var Audit = (function () {
         out.push({ sub: 'trans', key: km, node: ch.node, group: ch.node, hits: p.missing.map(function (h) { return { path: ch.path, line: h.line, col: h.col, len: 0, id: h.id } }),
           text: L('au_trans_missing').replace('%n', p.missing.length), done: keyOk(km) })
       }
+      // after a re-import: translated paragraphs whose Original changed, or is gone
+      var place = function (h) { return { path: ch.path, line: h.line, col: h.col, len: h.len } }
+      if (p.stale && p.stale.length) {
+        var ks = 'tr:s:' + ch.path
+        out.push({ sub: 'trans', key: ks, node: ch.node, group: ch.node, hits: p.stale.map(place), text: L('au_trans_stale').replace('%n', p.stale.length), done: keyOk(ks) })
+      }
+      if (p.removed && p.removed.length) {
+        var kr = 'tr:r:' + ch.path
+        out.push({ sub: 'trans', key: kr, node: ch.node, group: ch.node, hits: p.removed.map(place), text: L('au_trans_removed').replace('%n', p.removed.length), done: keyOk(kr) })
+      }
     })
     return out
   }

@@ -123,15 +123,18 @@ var Translation = (function () {
     if (window.cy && path) cy.nodes().forEach(function (x) { if (!n && x.data('fragment') === path) n = x })
     return n
   }
+  // stale: { root: the Original's words before a re-import } (part 3, translationStore.reimport)
   function marksOf(path) {
     var n = chapterNode(path), m = (n && n.data('trMarks')) || {}
-    return { same: (m.same || []).slice(), omit: (m.omit || []).slice() }
+    return { same: (m.same || []).slice(), omit: (m.omit || []).slice(), stale: Object.assign({}, m.stale || {}) }
   }
   function setMarks(path, m) {
     var n = chapterNode(path)
     if (!n) return
-    if (!m.same.length && !m.omit.length) n.removeData('trMarks')
-    else n.data('trMarks', { same: m.same, omit: m.omit })
+    var stale = m.stale || {}, out = { same: m.same, omit: m.omit }
+    if (Object.keys(stale).length) out.stale = stale
+    if (!m.same.length && !m.omit.length && !out.stale) n.removeData('trMarks')
+    else n.data('trMarks', out)
     if (typeof snapshot === 'function') snapshot()
     if (typeof setDirty === 'function') setDirty(true)
     marksChanged()
@@ -161,17 +164,27 @@ var Translation = (function () {
     var st = stateOf(path, ms)
     if (!st) return
     var doc = view.state.doc
-    function lines(from, to, cls) {
-      var d = CM.Decoration.line({ class: cls })
+    function lines(from, to, cls, title) {
+      var d = CM.Decoration.line(title ? { class: cls, attributes: { title: title } } : { class: cls })
       for (var p = from; p <= to;) { var l = doc.lineAt(p); ranges.push(d.range(l.from)); p = l.to + 1 }
     }
     if (isTranslation(view)) {
       st.untranslated.forEach(function (u) { lines(u.from, u.to, 'tr-untrans') })
+      // the Original changed after the paragraph was translated: the old words in the tip
+      var was = marksOf(path).stale
+      st.stale.forEach(function (u) { lines(u.from, u.to, 'tr-stale', L('trStaleTip').replace('%s', was[u.id] || '')) })
+      st.removed.forEach(function (u) { lines(u.from, u.to, 'tr-removed', L('trRemovedTip')) })
       var same = new Set(st.same)
       blocksOf(view.state).forEach(function (b) { if (b.ids.some(function (id) { return same.has(TC.rootOf(id)) })) lines(b.from, b.to, 'tr-same') })
     } else if (view.state.readOnly) {
       var omitted = new Set(st.omitted)
-      blocksOf(view.state).forEach(function (b) { if (b.ids.length && omitted.has(TC.rootOf(b.ids[0]))) lines(b.from, b.to, 'tr-omit') })
+      var stale = new Set(st.stale.map(function (u) { return u.id })), old = marksOf(path).stale
+      blocksOf(view.state).forEach(function (b) {
+        if (!b.ids.length) return
+        var r = TC.rootOf(b.ids[0])
+        if (omitted.has(r)) lines(b.from, b.to, 'tr-omit')
+        if (stale.has(r)) lines(b.from, b.to, 'tr-stale', L('trStaleTip').replace('%s', old[r] || ''))
+      })
     }
   }
 
@@ -194,6 +207,19 @@ var Translation = (function () {
     roots.forEach(function (r) { m.same = m.same.filter(function (x) { return x !== r }); if (!was) m.same.push(r) })
     setMarks(path, m)
     Writer.flash(L(was ? 'trSameOff' : 'trSameOn'))
+  }
+
+  // Updated: the translation of the paragraph at the cursor now follows its changed Original.
+  function updated() {
+    var path = Writer.mainPath(), view = Writer.viewFor(path)
+    if (!on || !view) return
+    var roots = rootAtCursor(view)
+    if (!roots) { Writer.flash(L('trNoParagraph')); return }
+    var m = marksOf(path), had = false
+    roots.forEach(function (r) { if (r in m.stale) { delete m.stale[r]; had = true } })
+    if (!had) { Writer.flash(L('trNotStale')); return }
+    setMarks(path, m)
+    Writer.flash(L('trUpdated'))
   }
 
   // Omit in translation: the paragraph at the cursor (with every part split off it) leaves the
@@ -235,7 +261,7 @@ var Translation = (function () {
     var bar = $('wToolbar')
     if (!bar || bar.querySelector('.tr-cmd')) return
     var anchor = bar.querySelector('.wgrow')
-    ;[['same', '≡', 'trSameTip', toggleSame], ['omit', '⊘', 'trOmitTip', omit], ['restore', '↶', 'trRestoreTip', restore]].forEach(function (c) {
+    ;[['same', '≡', 'trSameTip', toggleSame], ['omit', '⊘', 'trOmitTip', omit], ['restore', '↶', 'trRestoreTip', restore], ['updated', '⟳', 'trUpdatedTip', updated]].forEach(function (c) {
       var b = document.createElement('button')
       b.className = 'tr-cmd'
       b.dataset.tr = c[0]
@@ -435,6 +461,6 @@ var Translation = (function () {
   if (window.Writer && window.CM && TC) { Writer.addExtension(extension()); Writer.setSpellSkip(untranslated) }
 
   return { apply: apply, active: active, info: function () { return info }, originalPath: originalPath,
-    toggleSame: toggleSame, omit: omit, restore: restore, marksOf: marksOf, marksChanged: marksChanged, showOriginal: showOriginal,
+    toggleSame: toggleSame, omit: omit, restore: restore, updated: updated, marksOf: marksOf, marksChanged: marksChanged, showOriginal: showOriginal,
     percentFor: percentFor, totalLabel: totalLabel, progress: function () { return progressAll }, refreshProgress: scheduleProgress }
 })()
