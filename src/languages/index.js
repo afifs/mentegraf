@@ -20,7 +20,9 @@
   function numberFormat(code) { var m = modules[code]; return Object.assign({ group: ',', decimal: '.' }, m && m.numberFormat) }
   function termRules(code) {
     var m = modules[code], t = (m && m.terms) || {}
-    return { agglutinative: !!t.agglutinative, maxSuffix: t.maxSuffix || 0, softening: !!t.softening, suffixes: (t.suffixes || []).slice() }
+    var out = { agglutinative: !!t.agglutinative, maxSuffix: t.maxSuffix || 0, softening: !!t.softening, suffixes: (t.suffixes || []).slice() }
+    if (t.suffixRe) out.suffixRe = t.suffixRe
+    return out
   }
   function glossHint(code) { var m = modules[code]; return m && m.glossHint ? new RegExp(m.glossHint.source, m.glossHint.flags) : null }
   return { get: get, codes: codes, styleFor: styleFor, numberFormat: numberFormat, termRules: termRules, glossHint: glossHint }

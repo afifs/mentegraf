@@ -16,7 +16,7 @@
 - Never write to the Original or to `original/` (the glossary suggestions only read them).
 - UI words: "Orijinal" / "Çeviri" (tr), "Original" / "Translation" (en); never language names for the two sides.
 - Language rules live in `src/languages/*.js`; a language with no module or no rule gets whole-word matching and the format `{ group: ',', decimal: '.' }`.
-- Suffix limit for agglutinative languages: 5 letters (`maxSuffix: 5`, Turkish module).
+- Suffix limit for agglutinative languages: 5 letters (`maxSuffix: 5`, Turkish module). (Changed in Task 8: an inflection grammar `suffixRe` and `maxSuffix: 10`; see the ledger.)
 - `translation/glossary.json` shape: `{ "version": 1, "terms": [{ "id", "original", "target", "note", "exact" }] }`; `target` alternatives separated by `;`.
 - Light backgrounds in all new UI (the author cannot read text on dark backgrounds).
 - Working-tree files are CRLF on Windows; bring each file to HEAD's line endings before editing (`$HOME/eolhead.sh`), commit only the files changed.

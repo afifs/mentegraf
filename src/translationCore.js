@@ -416,9 +416,11 @@
       if (exact) return false
       var bw = bare(w), bl = bare(last)
       if (rules.agglutinative) {
-        if (bw.indexOf(bl) === 0 && bw.length - bl.length <= rules.maxSuffix) return true
+        // the rest after the term: a few letters, and (when the language gives one) inflections only
+        var restOk = function (stem) { var r = bw.slice(stem.length); return bw.indexOf(stem) === 0 && r.length <= rules.maxSuffix && (!rules.suffixRe || rules.suffixRe.test(r)) }
+        if (restOk(bl)) return true
         var s = rules.softening && SOFT[bl.slice(-1)]
-        if (s) { var soft = bl.slice(0, -1) + s; if (bw.indexOf(soft) === 0 && bw.length - soft.length <= rules.maxSuffix) return true }
+        if (s && restOk(bl.slice(0, -1) + s)) return true
       }
       if (rules.suffixes && w.indexOf(last) === 0) return rules.suffixes.indexOf(w.slice(last.length)) >= 0
       return false

@@ -410,4 +410,14 @@ test('checks: headings are checked; a term with an exact mark', () => {
   assert.deepStrictEqual(g.glossary, [])
 })
 
+test('termFound: Turkish takes inflections, not derivations (the language module\'s suffix grammar)', () => {
+  const tr = require('../src/languages').termRules('tr')
+  const yes = [['sıçrama', 'sıçramasının'], ['sıçrama', 'Sıçraması\'nda'], ['abdüksiyon', 'abdüksiyonuyla'], ['model', 'modelinizi'], ['model', 'modeliydi'],
+    ['bilinç', 'bilincimiz'], ['bilinç', 'bilinçten'], ['zihin', 'zihindeki'], ['örüntü', 'örüntüsünün'], ['çerçeve', 'çerçevelerimizden'], ['tuzak', 'tuzağına'], ['anlatı', 'anlatısına']]
+  const no = [['sıçrama', 'sıçramak'], ['model', 'modelleme'], ['model', 'modelleyen'], ['zihin', 'zihinsel'], ['anlatı', 'anlatıyor'], ['anlatı', 'anlatılan'],
+    ['anlatı', 'anlatıcı'], ['değer', 'değerli'], ['sezgi', 'sezgisel'], ['algı', 'algılama'], ['bilinç', 'bilinçli'], ['bilinç', 'Bilinçsizce']]
+  yes.forEach(([t, w]) => assert.strictEqual(T.termFound(w, t, tr), true, t + ' in ' + w))
+  no.forEach(([t, w]) => assert.strictEqual(T.termFound(w, t, tr), false, t + ' not in ' + w))
+})
+
 console.log(passed + ' passed')
