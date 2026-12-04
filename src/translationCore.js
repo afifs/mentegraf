@@ -479,11 +479,13 @@
       hit(out.footnotes, diff(of, tf), diff(tf, of))
       var oc = citationsOf(otext), tc = citationsOf(ttext)
       hit(out.citations, diff(oc, tc), diff(tc, oc))
-      var gl = []
+      // terms: not inside footnote labels or citation and cross reference keys
+      var words = function (s) { CITE_RE.lastIndex = 0; return checkable(s).replace(FOOTNOTE_REF, ' ').replace(CITE_RE, ' ') }
+      var ow = words(otext), tw = words(ttext), gl = []
       terms.forEach(function (t) {
-        if (!termFound(otext, t.original, opts.origRules, !!t.exact)) return
+        if (!termFound(ow, t.original, opts.origRules, !!t.exact)) return
         var targets = String(t.target).split(';').map(function (x) { return x.trim() }).filter(Boolean)
-        if (!targets.some(function (x) { return termFound(ttext, x, opts.transRules, !!t.exact) })) gl.push(String(t.original).trim() + ' → ' + String(t.target).trim())
+        if (!targets.some(function (x) { return termFound(tw, x, opts.transRules, !!t.exact) })) gl.push(String(t.original).trim() + ' → ' + String(t.target).trim())
       })
       hit(out.glossary, gl, [])
     })

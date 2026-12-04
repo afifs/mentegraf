@@ -408,6 +408,9 @@ test('checks: headings are checked; a term with an exact mark', () => {
   assert.deepStrictEqual(c.numbers.map(h => h.missing), [['3']])
   const g = T.checks('Values. ^aaaa01\n', 'Değerlendirme. ^aaaa01\n', {}, CK([{ original: 'değer', target: 'value', exact: true }]))
   assert.deepStrictEqual(g.glossary, [])
+  // a term inside a cross reference key or a footnote label is not the term
+  const k = T.checks('See @fig:sicrama-x.[^sicrama] ^aaaa01\n', 'Bkz. @fig:sicrama-x.[^sicrama] ^aaaa01\n', {}, CK([{ original: 'sıçrama', target: 'leap' }]))
+  assert.deepStrictEqual(k.glossary, [])
 })
 
 test('termFound: Turkish takes inflections, not derivations (the language module\'s suffix grammar)', () => {
