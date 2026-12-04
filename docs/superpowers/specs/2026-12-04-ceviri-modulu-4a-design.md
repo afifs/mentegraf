@@ -76,6 +76,7 @@ Afif A'yı seçti; C ileride çeviri projesi açılırken bir diyalogla gelebili
 - **Ek sınırı** (eklemeli dilde önekle eşlemede): terimin ardından en çok **5 harf** gelebilir. "hatası" → "hatasının", "değer" → "değerleri" eşlenir; "değer" → "değerlendirme" eşlenmez. Sınır Afif'in kitabındaki terimlerle denenip gerekirse ayarlanır *(Afif'in kararı: 5 ile başla)*.
 - **Ünsüz yumuşaması** (Türkçe): terim p, ç, t, k ile bitiyorsa son harfi b, c, d, ğ/g olan biçimi de eşlenir ("kitap" → "kitabı", "tuzak" → "tuzağı"). *(Benim kararım.)*
 - **Tam sözcük** kutusu: her kayıtta `"exact": true` olabilir; işaretliyse o terim iki tarafta da yalnızca tam sözcük olarak eşlenir (çok sözcüklüde bütün sözcükler). Ek sınırının yanılttığı terimler için. *(Afif'in kararı.)*
+- **Bütün bu kurallar dil modülündedir, eşleme kodunda değil.** Ek sınırı, ünsüz yumuşaması ve "İng." kalıbı Türkçe modülüne aittir; başka bir dil (ör. Almanca) kendi modülünde kendi kurallarını verir. Modülü olmayan ya da kural vermeyen dilde terim yalnızca tam sözcük olarak eşlenir.
 - Dil modülü yeni bir alan verir: `termSuffixes` (dizi; İngilizce için yukarıdaki) ya da `agglutinative: true` ve `softening` (Türkçe).
 
 ## Denetimler
