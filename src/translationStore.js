@@ -10,6 +10,7 @@
 // The Original itself is only ever read. Its texts get their ids in the copy, never in place.
 'use strict'
 
+const crypto = require('crypto')
 const fs = require('fs')
 const path = require('path')
 const ProjectStore = require('./projectStore')
@@ -20,6 +21,9 @@ const { stripFrontMatter } = require('./compiler')
 
 const DEFAULT_TYPES = require('./config/categories.json')
 const DEFAULT_CONNECTIONS = require('./config/connections.json')
+
+// The last checks of every chapter (progress), by project folder and text path: { sig, value }.
+const checkCache = new Map()
 
 function err(code, message) { const e = new Error(message); e.code = code; return e }
 
@@ -180,6 +184,7 @@ function progress(dir, opts) {
     origRules: Languages.termRules(langs.orig), transRules: Languages.termRules(langs.target),
     terms: Array.isArray(opts.glossary) ? opts.glossary : readGlossary(dir).terms
   }
+  const checkSig = JSON.stringify([langs, checkOpts.terms])
   Object.keys(saved).forEach(rel => {
     let orig = null, text = typeof overrides[rel] === 'string' ? overrides[rel] : null
     try { orig = fs.readFileSync(path.join(dir, 'original', rel), 'utf8') } catch (e) { return }
@@ -187,7 +192,11 @@ function progress(dir, opts) {
     text = text.replace(/\r\n/g, '\n')
     const m = marks[rel] || saved[rel] || {}, o = orig.replace(/\r\n/g, '\n')
     const p = T.progress(text, o, m)
-    const c = T.checks(text, o, m, checkOpts)
+    // the checks are made again only for a chapter whose text, Original, marks or glossary changed
+    const sig = crypto.createHash('sha1').update(text).update('\0').update(o).update('\0').update(JSON.stringify(m)).update('\0').update(checkSig).digest('hex')
+    const key = dir + '\0' + rel, hit = checkCache.get(key)
+    const c = hit && hit.sig === sig ? hit.value : T.checks(text, o, m, checkOpts)
+    checkCache.set(key, { sig, value: c })
     const at = h => Object.assign(place(text, h.from, h.to), { id: h.id, missing: h.missing, extra: h.extra })
     chapters[rel] = {
       total: p.total, done: p.done,

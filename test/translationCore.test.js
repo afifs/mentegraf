@@ -337,8 +337,10 @@ const flat = list => [...new Set(list.map(n => n[0]))].sort()
 test('numbersOf: Turkish and English formats agree; ambiguous 1.000; times and ranges split', () => {
   const tr = T.numbersOf('1.000 kişi, %40, 1914–1918, 3,5 kat, saat 10.30', TR, EN)
   const en = T.numbersOf('1,000 people, 40%, 1914–1918, 3.5 times, at 10:30', EN, TR)
-  assert.deepStrictEqual(flat(tr), flat(en))
-  assert.deepStrictEqual(flat(en), ['10', '1000', '1914', '1918', '3.5', '30', '40'])
+  // every number of each side is there on the other (by one of its readings)
+  const has = (a, b) => a.every(n => n.some(v => b.some(m => m.includes(v))))
+  assert.ok(has(tr, en) && has(en, tr), JSON.stringify([tr, en]))
+  assert.deepStrictEqual(flat(en), ['10', '1000', '1914', '1918', '3.5', '40'])
   const amb = T.numbersOf('1.000', EN, TR)
   assert.ok(amb[0].includes('1') && amb[0].includes('1000'), JSON.stringify(amb))
   assert.deepStrictEqual(flat(T.numbersOf("19. yüzyıl ve 19th century", TR, EN)), ['19'])
@@ -421,6 +423,37 @@ test('termFound: Turkish takes inflections, not derivations (the language module
     ['anlatı', 'anlatıcı'], ['değer', 'değerli'], ['sezgi', 'sezgisel'], ['algı', 'algılama'], ['bilinç', 'bilinçli'], ['bilinç', 'Bilinçsizce']]
   yes.forEach(([t, w]) => assert.strictEqual(T.termFound(w, t, tr), true, t + ' in ' + w))
   no.forEach(([t, w]) => assert.strictEqual(T.termFound(w, t, tr), false, t + ' not in ' + w))
+})
+
+test('checks: 700 paragraphs and 200 glossary terms, quickly', () => {
+  const para = i => 'Sıçrama ' + i + ' zihin modeli çerçevesinde bir örüntü ve bilinç, tahmin hatasının etkisi; kitabı okudukça anlatı değişir ve sezgi büyür.'
+  const orig = Array.from({ length: 700 }, (_, i) => para(i) + ' ^p' + String(i).padStart(5, '0')).join('\n\n') + '\n'
+  const tr = Array.from({ length: 700 }, (_, i) => 'Leap ' + i + ' within the mind model frame. ^p' + String(i).padStart(5, '0')).join('\n\n') + '\n'
+  const terms = Array.from({ length: 200 }, (_, i) => ({ original: 'terim' + i + ' kavram', target: 'term' + i })).concat([{ original: 'sıçrama', target: 'leap' }, { original: 'zihin', target: 'mind' }, { original: 'tahmin hatası', target: 'prediction error' }])
+  const t0 = Date.now()
+  const c = T.checks(tr, orig, {}, CK(terms))
+  const ms = Date.now() - t0
+  assert.strictEqual(c.glossary.length, 700)
+  assert.deepStrictEqual(c.glossary[0].missing, ['tahmin hatası → prediction error'])
+  assert.ok(ms < 600, ms + ' ms')
+})
+
+test('numbersOf: decades, section numbers, British times, bare addresses', () => {
+  const pair = (a, b) => T.checks('X ' + b + ' ^aaaa01\n', 'Y ' + a + ' ^aaaa01\n', {}, CK()).numbers
+  assert.deepStrictEqual(pair("1990'larda ve 90'lar", '1990s and 90s'), [])
+  assert.deepStrictEqual(pair("Tablo 3.2'de", 'Table 3.2'), [])
+  assert.deepStrictEqual(pair('saat 10.30', 'at 10.30'), [])
+  assert.deepStrictEqual(pair('saat 10.30', 'at 10:30'), [])
+  assert.deepStrictEqual(pair('bkz. https://doi.org/10.1037/a0016755 ve www.ornek.org/2020', 'see https://doi.org/10.1037/a0016755 and www.ornek.org/2020'), [])
+  assert.deepStrictEqual(pair('1847 yılında', 'in 1848').map(h => [h.missing, h.extra]), [[['1847'], ['1848']]])
+})
+
+test('termFound: English regular inflections; Turkish copula after a voiceless consonant, compounds in the plural', () => {
+  const en = require('../src/languages').termRules('en'), tr = require('../src/languages').termRules('tr')
+  ;[['theory', 'theories'], ['estimate', 'estimating'], ['satisfice', 'satisficing'], ['hypothesis', 'hypotheses'], ['analysis', 'analyses'], ['study', 'studied']].forEach(([t, w]) => assert.strictEqual(T.termFound(w, t, en), true, t + ' in ' + w))
+  assert.strictEqual(T.termFound('theorist', 'theory', en), false)
+  ;[['süreç', 'süreçtir'], ['kitap', 'kitaptı'], ['tahmin hatası', 'tahmin hataları'], ['tahmin hatası', 'tahmin hatalarının'], ['kitap', 'kitaplarımızdaki']].forEach(([t, w]) => assert.strictEqual(T.termFound(w, t, tr), true, t + ' in ' + w))
+  assert.strictEqual(T.termFound('tahmin hatalı', 'tahmin hatası', tr), false)
 })
 
 console.log(passed + ' passed')

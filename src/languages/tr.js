@@ -33,8 +33,8 @@
     // "(İng. *somatic marker*)" gives a term's English
     numberFormat: { group: '.', decimal: ',' },
     terms: {
-      agglutinative: true, maxSuffix: 10, softening: true, suffixes: [],
-      suffixRe: /^(?:l[ae]r)?(?:[iu]?m[iu]z|[iu]?n[iu]z|l[ae]r[iu]|s?[iu]|[iu]?m|[iu]?n)?(?:y?[iu]|n[iu]|y?[ae]|n[ae]|n?[dt][ae]n?|n?[dt][ae]ki|ki|y?l[ae]|n?[iu]n)?(?:y?d[iu]r?|d[iu]r|y?m[iu]s|y?s[ae])?$/
+      agglutinative: true, maxSuffix: 12, softening: true, compound: true, suffixes: [],
+      suffixRe: /^(?:l[ae]r)?(?:[iu]?m[iu]z|[iu]?n[iu]z|l[ae]r[iu]|s?[iu]|[iu]?m|[iu]?n)?(?:y?[iu]|n[iu]|y?[ae]|n[ae]|n?[dt][ae]n?|n?[dt][ae]ki|ki|y?l[ae]|n?[iu]n)?(?:y?[dt][iu]r?|y?m[iu]s|y?s[ae])?$/
     },
     glossHint: /\(İng\.\s+[*_]?([^)*_,]+?)[*_]?\s*(?:,[^)]*)?\)/gu
   }

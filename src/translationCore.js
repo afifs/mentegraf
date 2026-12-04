@@ -335,6 +335,7 @@
       .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
       .replace(/\]\([^)]*\)/g, '] ')
       .replace(/<https?:[^>\s]*>/g, ' ')
+      .replace(/\b(?:https?:\/\/|www\.)[^\s)\]>]+/g, ' ')
       .replace(/\{[^}\n]*\}/g, ' ')
   }
 
@@ -353,9 +354,17 @@
     while ((m = re.exec(t))) {
       // part of a word (a2, x5b): not a number
       var before = t.charAt(m.index - 1), after = t.charAt(m.index + m[0].length)
-      if (/[\p{L}_]/u.test(before) || /[\p{L}_]/u.test(after) && !/^(st|nd|rd|th)\b/i.test(t.slice(m.index + m[0].length))) continue
+      if (/[\p{L}_]/u.test(before) || /[\p{L}_]/u.test(after) && !/^(st|nd|rd|th|s)\b/i.test(t.slice(m.index + m[0].length))) continue
       var v = readNumber(m[0], fmt)
-      if (v == null) { m[0].split(/[.,:]/).forEach(function (p) { out.push([String(Number(p))]) }); continue }
+      if (v == null) {
+        // not a number in this format (3.2 in Turkish, 10.30, 10:30): one number, read as the other
+        // side would read it or as its parts
+        var alts = [], o = otherFmt ? readNumber(m[0], otherFmt) : null
+        if (o != null) alts.push(o)
+        m[0].split(/[.,:]/).forEach(function (p) { var q = String(Number(p)); if (alts.indexOf(q) < 0) alts.push(q) })
+        out.push(alts)
+        continue
+      }
       var alt = otherFmt ? readNumber(m[0], otherFmt) : null
       out.push(alt != null && alt !== v ? [v, alt] : [v])
     }
@@ -399,41 +408,57 @@
   }
 
   var SOFT = { p: 'b', t: 'd', k: 'g' }
-  // Does `term` occur in `text`? Its words in order, only spaces between; the last word as the
-  // language allows (rules: Languages.termRules): exact, a prefix with a few letters of suffix
-  // (agglutinative, maxSuffix), with a softened last letter, or with one of the endings (suffixes).
-  // exact: whole words only.
-  function termFound(text, term, rules, exact) {
-    rules = rules || {}
-    var tw = fold(term).split(/\s+/).filter(Boolean)
-    if (!tw.length) return false
+  function bare(w) { return w.replace(/['’]/g, '') }
+  // A text read once for the glossary: its folded words, with their places.
+  function termText(text) {
     var src = fold(text), words = [], m, re = /[\p{L}\p{N}'’]+/gu
-    while ((m = re.exec(src))) words.push({ w: m[0], from: m.index, to: m.index + m[0].length })
-    var bare = function (w) { return w.replace(/['’]/g, '') }
-    function lastOk(w) {
-      var last = tw[tw.length - 1]
-      if (w === last || bare(w) === bare(last)) return true
-      if (exact) return false
-      var bw = bare(w), bl = bare(last)
-      if (rules.agglutinative) {
-        // the rest after the term: a few letters, and (when the language gives one) inflections only
-        var restOk = function (stem) { var r = bw.slice(stem.length); return bw.indexOf(stem) === 0 && r.length <= rules.maxSuffix && (!rules.suffixRe || rules.suffixRe.test(r)) }
-        if (restOk(bl)) return true
-        var s = rules.softening && SOFT[bl.slice(-1)]
-        if (s && restOk(bl.slice(0, -1) + s)) return true
+    while ((m = re.exec(src))) words.push({ w: m[0], b: bare(m[0]), from: m.index, to: m.index + m[0].length })
+    return { src: src, words: words }
+  }
+  // A term made ready for matching (rules: Languages.termRules; exact: whole words only).
+  // key: the first letters of its first word, to find the texts it may occur in.
+  function termMatcher(term, rules, exact) {
+    rules = rules || {}
+    var tw = fold(term).split(/\s+/).filter(Boolean).map(bare)
+    if (!tw.length) return null
+    return { words: tw, rules: rules, exact: !!exact, key: tw[0].slice(0, 2) }
+  }
+  // Does the last word w (bare, folded) end the term the way the language allows: exact, a prefix with
+  // inflections (agglutinative: maxSuffix letters, suffixRe; a softened last letter; a compound's
+  // plural: hatası → hataları), with one of the endings (suffixes), or a regular variant (theory → theories).
+  function lastOk(m, w) {
+    var last = m.words[m.words.length - 1], r = m.rules
+    if (w === last) return true
+    if (m.exact) return false
+    if (r.agglutinative) {
+      var restOk = function (stem, rest) { return w.indexOf(stem) === 0 && w.length - stem.length <= r.maxSuffix && (!r.suffixRe || r.suffixRe.test(rest === undefined ? w.slice(stem.length) : rest)) }
+      if (restOk(last)) return true
+      var s = r.softening && SOFT[last.slice(-1)]
+      if (s && restOk(last.slice(0, -1) + s)) return true
+      if (r.compound && m.words.length > 1) {
+        var c = /^(.+?)s?[iu]$/.exec(last), pl = c && /^l[ae]r[iu](.*)$/.exec(w.slice(c[1].length))
+        if (pl && w.indexOf(c[1]) === 0 && restOk(c[1], pl[1])) return true
       }
-      if (rules.suffixes && w.indexOf(last) === 0) return rules.suffixes.indexOf(w.slice(last.length)) >= 0
-      return false
     }
-    for (var i = 0; i + tw.length <= words.length; i++) {
+    if (r.suffixes && w.indexOf(last) === 0 && r.suffixes.indexOf(w.slice(last.length)) >= 0) return true
+    return (r.variants || []).some(function (v) { return last.length > v[0].length + 1 && last.slice(-v[0].length) === v[0] && w === last.slice(0, -v[0].length) + v[1] })
+  }
+  function termIn(tt, m) {
+    var n = m.words.length, ws = tt.words
+    for (var i = 0; i + n <= ws.length; i++) {
       var ok = true
-      for (var k = 0; k < tw.length - 1 && ok; k++) {
-        if (bare(words[i + k].w) !== bare(tw[k])) ok = false
-        else if (!/^\s+$/.test(src.slice(words[i + k].to, words[i + k + 1].from))) ok = false
+      for (var k = 0; k < n - 1 && ok; k++) {
+        if (ws[i + k].b !== m.words[k]) ok = false
+        else if (!/^\s+$/.test(tt.src.slice(ws[i + k].to, ws[i + k + 1].from))) ok = false
       }
-      if (ok && lastOk(words[i + tw.length - 1].w)) return true
+      if (ok && lastOk(m, ws[i + n - 1].b)) return true
     }
     return false
+  }
+  // Does `term` occur in `text`? Its words in order, only spaces between; the last word as lastOk allows.
+  function termFound(text, term, rules, exact) {
+    var m = termMatcher(term, rules, exact)
+    return !!m && termIn(termText(text), m)
   }
 
   // The four checks of a chapter (numbers, footnote references, citations, glossary terms), over
@@ -450,7 +475,13 @@
     tb.forEach(function (b) { b.ids.forEach(function (id) { var r = rootOf(id); (byRoot[r] = byRoot[r] || []).indexOf(b) < 0 && byRoot[r].push(b) }) })
     ob.forEach(function (o) { if (o.ids.length) { var r = rootOf(o.ids[0]); origOf[r] = o; order.push(r) } })
     var done = new Set()
-    var terms = (opts.terms || []).filter(function (t) { return t && String(t.original || '').trim() && String(t.target || '').trim() })
+    // the glossary made ready once: [{ orig, targets, label }] (terms with no target are not checked)
+    var gloss = (opts.terms || []).map(function (t) {
+      if (!t) return null
+      var o = termMatcher(String(t.original || ''), opts.origRules, !!t.exact)
+      var targets = String(t.target || '').split(';').map(function (x) { return termMatcher(x.trim(), opts.transRules, !!t.exact) }).filter(Boolean)
+      return o && targets.length ? { orig: o, targets: targets, label: String(t.original).trim() + ' → ' + String(t.target).trim() } : null
+    }).filter(Boolean)
     order.forEach(function (root) {
       if (done.has(root)) return
       var mine = byRoot[root] || []
@@ -479,14 +510,20 @@
       hit(out.footnotes, diff(of, tf), diff(tf, of))
       var oc = citationsOf(otext), tc = citationsOf(ttext)
       hit(out.citations, diff(oc, tc), diff(tc, oc))
-      // terms: not inside footnote labels or citation and cross reference keys
-      var words = function (s) { CITE_RE.lastIndex = 0; return checkable(s).replace(FOOTNOTE_REF, ' ').replace(CITE_RE, ' ') }
-      var ow = words(otext), tw = words(ttext), gl = []
-      terms.forEach(function (t) {
-        if (!termFound(ow, t.original, opts.origRules, !!t.exact)) return
-        var targets = String(t.target).split(';').map(function (x) { return x.trim() }).filter(Boolean)
-        if (!targets.some(function (x) { return termFound(tw, x, opts.transRules, !!t.exact) })) gl.push(String(t.original).trim() + ' → ' + String(t.target).trim())
-      })
+      // terms: not inside footnote labels or citation and cross reference keys; each text read once,
+      // and only the terms whose first letters occur in it are tried
+      var words = function (x) { CITE_RE.lastIndex = 0; return termText(checkable(x).replace(FOOTNOTE_REF, ' ').replace(CITE_RE, ' ')) }
+      var gl = []
+      if (gloss.length) {
+        var ow = words(otext), keys = new Set()
+        ow.words.forEach(function (x) { keys.add(x.b.slice(0, 1)); keys.add(x.b.slice(0, 2)) })
+        var tw = null
+        gloss.forEach(function (g) {
+          if (!keys.has(g.orig.key) || !termIn(ow, g.orig)) return
+          tw = tw || words(ttext)
+          if (!g.targets.some(function (t) { return termIn(tw, t) })) gl.push(g.label)
+        })
+      }
       hit(out.glossary, gl, [])
     })
     return out

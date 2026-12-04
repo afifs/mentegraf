@@ -126,7 +126,7 @@ test('language rules for translation checks: number format, term rules, gloss hi
   assert.deepStrictEqual(Languages.numberFormat('en'), { group: ',', decimal: '.' })
   assert.deepStrictEqual(Languages.numberFormat('xx'), { group: ',', decimal: '.' })
   const trr = Languages.termRules('tr')
-  assert.deepStrictEqual([trr.agglutinative, trr.maxSuffix, trr.softening, trr.suffixes], [true, 10, true, []])
+  assert.deepStrictEqual([trr.agglutinative, trr.maxSuffix, trr.softening, trr.suffixes], [true, 12, true, []])
   assert.ok(trr.suffixRe.test('sinin') && !trr.suffixRe.test('sel'))
   assert.deepStrictEqual(Languages.termRules('en').suffixes, ['s', 'es', "'s", '’s', 'ed', 'd', 'ing'])
   assert.deepStrictEqual(Languages.termRules('de'), { agglutinative: false, maxSuffix: 0, softening: false, suffixes: [] })

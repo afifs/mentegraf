@@ -22,6 +22,8 @@
     var m = modules[code], t = (m && m.terms) || {}
     var out = { agglutinative: !!t.agglutinative, maxSuffix: t.maxSuffix || 0, softening: !!t.softening, suffixes: (t.suffixes || []).slice() }
     if (t.suffixRe) out.suffixRe = t.suffixRe
+    if (t.compound) out.compound = true
+    if (t.variants) out.variants = t.variants.map(function (v) { return v.slice() })
     return out
   }
   function glossHint(code) { var m = modules[code]; return m && m.glossHint ? new RegExp(m.glossHint.source, m.glossHint.flags) : null }

@@ -864,7 +864,8 @@ var Writer = (function () {
   // Right-click on a marked word: suggestions and the project's word lists (main.js shows
   // the menu). Anywhere else the event goes on to the usual menu.
   function spellMenu(e, v) {
-    if (!spellActive() || !spellApi().spellMenu) return false
+    // a read-only pane (a translation's Original) is not spell-checked: its menu is the ordinary one
+    if (v.state.readOnly || !spellActive() || !spellApi().spellMenu) return false
     var pos = v.posAtCoords({ x: e.clientX, y: e.clientY })
     if (pos == null) return false
     var l = v.state.doc.lineAt(pos)

@@ -424,6 +424,17 @@ test('progress: number, footnote, citation and glossary hits of translated parag
   assert.deepStrictEqual(c.glossary.map(h => h.missing), [['ehven → satisficing']])
   assert.deepStrictEqual([c.footnotes, c.citations], [[], []])
   assert.deepStrictEqual(TS.progress(dir, { glossary: [] }).chapters[rel].glossary, [])
+  // the checks of a chapter that did not change are not made again
+  const keep = T.checks
+  let calls = 0
+  T.checks = function () { calls++; return keep.apply(this, arguments) }
+  try {
+    TS.progress(dir, {}); const first = calls
+    TS.progress(dir, {})
+    assert.strictEqual(calls, first, 'nothing changed: no checks again')
+    TS.progress(dir, { overrides: { [rel]: read(dir, rel).replace('1848', '1849') } })
+    assert.strictEqual(calls, first + 1, 'one chapter changed: its checks only')
+  } finally { T.checks = keep }
 })
 
 console.log(passed + ' passed' + (process.exitCode ? ', some FAILED' : ''))

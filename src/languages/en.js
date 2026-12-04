@@ -111,7 +111,9 @@
     spellCodes: function (st) { return [st && st.spelling === 'ise' ? 'en-GB' : 'en-GB-ize'] },
     // translation checks (translationCore): 1,000.5; a term's last word may take these endings
     numberFormat: { group: ',', decimal: '.' },
-    terms: { agglutinative: false, maxSuffix: 0, softening: false, suffixes: ['s', 'es', "'s", '’s', 'ed', 'd', 'ing'] },
+    // (and the regular changes of a word's end: theory → theories, estimate → estimating, analysis → analyses)
+    terms: { agglutinative: false, maxSuffix: 0, softening: false, suffixes: ['s', 'es', "'s", '’s', 'ed', 'd', 'ing'],
+      variants: [['y', 'ies'], ['y', 'ied'], ['e', 'ing'], ['e', 'ed'], ['is', 'es']] },
     // words British writers easily confuse, all of them real words (the spell check cannot help)
     suspiciousDefault: [
       'affect | effect — affect: verb (to influence); effect: noun (a result), verb (to bring about)',
