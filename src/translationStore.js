@@ -120,7 +120,7 @@ function fromMarkdown(mdFile, dir, opts) {
   const md = stripFrontMatter(fs.readFileSync(mdFile, 'utf8').replace(/^﻿/, '')).replace(/\r\n/g, '\n')
   const level = opts.level || T.topHeadingLevel(md)
   const split = T.splitChapters(md, level)
-  const list = (split.pre ? [{ title: opts.preTitle || 'Ön metin', body: split.pre, part: null }] : []).concat(split.chapters)
+  const list = (split.pre ? [{ title: opts.preTitle || 'Ön metin', body: split.pre, part: null, pre: true }] : []).concat(split.chapters)
   const nodes = [], texts = [], chapters = [], items = [], taken = new Set(), warnings = []
   let partItem = null
   list.forEach(ch => {
@@ -131,7 +131,7 @@ function fromMarkdown(mdFile, dir, opts) {
     taken.add(rel)
     nodes.push(chapterNode(id, ch.title, rel))
     texts.push({ path: rel, text: prepare(ch.body) })
-    chapters.push({ key: id, title: ch.title, file: rel, part: ch.part })
+    chapters.push(Object.assign({ key: id, title: ch.title, file: rel, part: ch.part }, ch.pre ? { pre: true } : {}))
     if (/!\[[^\]]*\]\((?!https?:)[^)]+\)/.test(ch.body)) warnings.push({ kind: 'pictures', file: rel })
     const item = { id, kind: 'node', node: id, include: true, children: [] }
     if (ch.part) {
@@ -219,9 +219,13 @@ function originalChapters(info, originPath, preTitle) {
   }
   const md = stripFrontMatter(fs.readFileSync(originPath, 'utf8').replace(/^\uFEFF/, '')).replace(/\r\n/g, '\n')
   const split = T.splitChapters(md, info.origin.level || T.topHeadingLevel(md))
-  const list = (split.pre ? [{ title: preTitle || 'Ön metin', body: split.pre, part: null }] : []).concat(split.chapters)
-  return { chapters: list.map(c => ({ key: null, title: c.title, file: null, part: c.part, text: raw(c.body) })), title: null }
+  const list = (split.pre ? [{ title: preTitle || 'Ön metin', body: split.pre, part: null, pre: true }] : []).concat(split.chapters)
+  return { chapters: list.map(c => ({ key: null, title: c.title, file: null, part: c.part, text: raw(c.body), pre: !!c.pre })), title: null }
 }
+
+// What the text before a Markdown Original's first chapter was called in projects made before it
+// was marked as such (the title followed the language of the menus).
+const PRE_TITLES = ['Ön metin', 'Front matter']
 
 // Read the Original again and bring its changes into the translation project (design part 3):
 // changed paragraphs not yet translated get the new words in blue; translated ones are left alone
@@ -244,73 +248,94 @@ function reimport(dir, opts) {
   project.elements.nodes.forEach(n => { nodeById[n.data.id] = n })
   const old = info.chapters || []
   const summary = { changed: 0, added: 0, removed: 0, stale: 0, chaptersAdded: 0, chaptersRemoved: 0 }
-  const originals = [], texts = [], chapters = [], seen = new Set()
+  const originals = [], texts = [], chapters = [], seen = new Set(), back = new Set()
 
-  // match: Mentegraf by node id; Markdown by title, then in order among the unmatched
+  // match: Mentegraf by node id; Markdown by title (the text before the first chapter by its
+  // place), then in order among the unmatched between the same matched neighbours
   const matchOf = new Map()
   if (info.origin.kind === 'mentegraf') now.chapters.forEach(c => { const o = old.find(x => x.key === c.key); if (o) matchOf.set(c, o) })
   else {
-    const free = old.slice()
-    now.chapters.forEach(c => { const i = free.findIndex(x => x.title === c.title); if (i >= 0) { matchOf.set(c, free[i]); free.splice(i, 1) } })
+    const free = new Set(old)
+    now.chapters.forEach(c => {
+      const o = c.pre ? old.find((x, k) => free.has(x) && (x.pre || (k === 0 && PRE_TITLES.includes(x.title)))) : old.find(x => !x.pre && free.has(x) && x.title === c.title)
+      if (o) { matchOf.set(c, o); free.delete(o) }
+    })
+    const gapOf = (list, matched) => { let g = null; return list.map(x => { const m = matched(x); if (m) { g = m.key; return null } return g }) }
+    const newGaps = gapOf(now.chapters, c => matchOf.get(c))
+    const oldGaps = gapOf(old, o => (free.has(o) ? null : o))
+    now.chapters.forEach((c, i) => {
+      if (matchOf.has(c) || c.pre) return
+      const j = old.findIndex((o, k) => free.has(o) && !o.pre && !o.gone && oldGaps[k] === newGaps[i])
+      if (j >= 0) { matchOf.set(c, old[j]); free.delete(old[j]) }
+    })
   }
+  const planned = new Set()
+  ;(function walk(list) { (list || []).forEach(it => { if (it.kind === 'node') planned.add(it.node); walk(it.children) }) })(project.manuscript && project.manuscript.items)
 
   const newItems = []
+  const readOr = (file, fallback) => { try { return fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n') } catch (e) { return fallback } }
   now.chapters.forEach(c => {
     const o = matchOf.get(c)
-    if (o && o.file && nodeById[o.key]) {
-      seen.add(o.key)
-      let oldOrig = ''
-      try { oldOrig = fs.readFileSync(path.join(dir, 'original', o.file), 'utf8') } catch (e) { oldOrig = '' }
-      const r = T.align(oldOrig, c.text)
-      let trans = ''
-      try { trans = fs.readFileSync(path.join(dir, o.file), 'utf8').replace(/\r\n/g, '\n') } catch (e) { trans = '' }
-      const node = nodeById[o.key].data
-      const marks = node.trMarks && typeof node.trMarks === 'object' ? node.trMarks : {}
-      const a = T.applyChanges(trans, r.text, r, marks)
-      originals.push({ path: o.file, text: r.text })
-      if (a.text !== trans) texts.push({ path: o.file, text: a.text })
-      const staleIds = Object.keys(a.stale)
-      if (staleIds.length) node.trMarks = Object.assign({}, marks, { stale: Object.assign({}, marks.stale || {}, a.stale) })
-      summary.changed += r.changed.length; summary.added += r.added.length; summary.removed += r.removed.length; summary.stale += staleIds.length
-      chapters.push({ key: o.key, title: c.title, file: o.file, part: c.part })
-      return
-    }
-    // a chapter new to the translation
-    const id = c.key || ProjectFormat.newId('n')
-    let rel = c.file
+    const id = (o && nodeById[o.key] && o.key) || c.key || ProjectFormat.newId('n')
+    const node = nodeById[id]
+    let rel = (o && o.file) || (node && typeof node.data.fragment === 'string' && node.data.fragment) || c.file
     if (!rel) {
       const tail = id.replace(/[^A-Za-z0-9]/g, '').slice(-4).toLowerCase()
       rel = 'manuscript/' + ProjectStore.slugify(c.title) + '-' + tail + '.md'
     }
-    const withIds = c.text ? T.ensureIds(c.text).text : ''
-    const ids = T.blocks(withIds).filter(b => b.ids.length).map(b => b.ids[0])
-    originals.push({ path: rel, text: withIds })
-    texts.push({ path: rel, text: T.applyChanges('', withIds, { changed: [], added: ids }, {}).text })
-    project.elements.nodes.push(chapterNode(id, c.title, rel, c.type))
-    newItems.push({ id, kind: 'node', node: id, include: true, children: [] })
-    chapters.push({ key: id, title: c.title, file: rel, part: c.part })
-    summary.chaptersAdded++
+    // a chapter the translation had before (its texts are kept, whatever happened to it since)
+    const known = !!(o && o.file && node && !o.gone)
+    const oldOrig = readOr(path.join(dir, 'original', rel), '')
+    const trans = T.dropStrayIds(readOr(path.join(dir, rel), ''))
+    const r = T.align(oldOrig, c.text)
+    const marks = node && node.data.trMarks && typeof node.data.trMarks === 'object' ? node.data.trMarks : {}
+    const a = T.applyChanges(trans, r.text, r, marks)
+    originals.push({ path: rel, text: r.text })
+    if (a.text !== readOr(path.join(dir, rel), null)) texts.push({ path: rel, text: a.text })
+    const staleIds = Object.keys(a.stale)
+    if (staleIds.length) node.data.trMarks = Object.assign({}, marks, { stale: Object.assign({}, marks.stale || {}, a.stale) })
+    if (known) {
+      summary.changed += r.changed.length; summary.added += r.added.length; summary.removed += r.removed.length; summary.stale += staleIds.length
+    } else summary.chaptersAdded++
+    if (!node) project.elements.nodes.push(nodeById[id] = chapterNode(id, c.title, rel, c.type))
+    else if (node.data.fragment !== rel) node.data.fragment = rel
+    if (!planned.has(id)) { newItems.push({ id, kind: 'node', node: id, include: true, children: [] }); planned.add(id) }
+    if (o && o.gone) back.add(id)
+    seen.add(id)
+    chapters.push(Object.assign({ key: id, title: c.title, file: rel, part: c.part }, c.pre ? { pre: true } : {}))
   })
 
-  // chapters gone from the Original: kept, out of the book
-  const gone = new Set(old.filter(o => !seen.has(o.key)).map(o => o.key))
+  // chapters gone from the Original: kept, out of the book (and in original.json, so that they
+  // are the same chapter if they come back)
+  const goneNow = old.filter(o => !seen.has(o.key))
+  const gone = new Set(goneNow.filter(o => !o.gone).map(o => o.key))
   const walk = list => (list || []).forEach(it => {
     if (it.kind === 'node' && gone.has(it.node) && it.include !== false) { it.include = false; summary.chaptersRemoved++ }
+    if (it.kind === 'node' && back.has(it.node)) it.include = true
     walk(it.children)
   })
   project.manuscript = project.manuscript || { title: '', items: [] }
   walk(project.manuscript.items)
   project.manuscript.items = project.manuscript.items.concat(newItems)
+  goneNow.forEach(o => chapters.push(Object.assign({}, o, { gone: true })))
 
-  // write: backup and texts first, the project (manifest) last
+  // write: a backup; the Translation's texts; the project (its stale records); the copy of the
+  // Original last, as it is what the next re-import compares with: if anything before it fails,
+  // the next re-import finds the same changes again
   ProjectStore.backup(dir)
-  originals.forEach(o => ProjectStore.atomicWrite(path.join(dir, 'original', o.path), o.text))
   ProjectStore.writeFragments(dir, texts)
+  ProjectStore.writeProject(dir, project)
+  originals.forEach(o => {
+    const file = path.join(dir, 'original', o.path)
+    const before = readOr(file, null)
+    if (before === o.text) return
+    if (before != null) ProjectStore.backupText(dir, 'original/' + o.path, before)
+    ProjectStore.atomicWrite(file, o.text)
+  })
   info.origin.path = path.relative(dir, originPath).split(path.sep).join('/')
   info.origin.imported = new Date().toISOString()
   info.chapters = chapters
   ProjectStore.atomicWrite(infoFile, JSON.stringify(info, null, 2) + '\n')
-  ProjectStore.writeProject(dir, project)
   return { summary }
 }
 

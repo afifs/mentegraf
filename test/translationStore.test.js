@@ -254,4 +254,101 @@ test('progress lists paragraphs changed in the Original and paragraphs gone from
   assert.strictEqual(c.removed.length, 1)
 })
 
+test('reimport: a chapter left out and later put back in keeps its translation, its marks and its notes', () => {
+  const orig = original(), dir = path.join(tmp(), 'Book')
+  TS.fromProject(orig, dir, { targetLang: 'en' })
+  const rel = 'manuscript/giris.md'
+  fs.writeFileSync(path.join(dir, rel), '# Introduction ^' + T.blocks(read(dir, rel))[0].ids[0] + '\n\nFirst paragraph. ^keep01\n\n' + T.blocks(read(dir, rel))[2].text.replace('İkinci paragraf.', 'Second paragraph.') + '\n')
+  const q = Store.readProject(dir).project
+  const n = q.elements.nodes.find(x => x.data.id === 'c1')
+  n.data.notes = 'my note'; n.data.trMarks = { same: ['keep01'] }
+  Store.writeProject(dir, q)
+  const translated = read(dir, rel)
+  const p = Store.readProject(orig).project
+  const giris = p.manuscript.items[0].children[0]
+  giris.include = false; Store.writeProject(orig, p)
+  TS.reimport(dir, {})
+  giris.include = true; Store.writeProject(orig, p)
+  const r = TS.reimport(dir, {})
+  assert.strictEqual(read(dir, rel), translated, 'the translation is untouched')
+  const after = Store.readProject(dir).project
+  assert.strictEqual(after.elements.nodes.filter(x => x.data.id === 'c1').length, 1, 'one node')
+  const d = after.elements.nodes.find(x => x.data.id === 'c1').data
+  assert.deepStrictEqual([d.notes, d.trMarks.same], ['my note', ['keep01']])
+  const items = []; (function walk(list) { list.forEach(it => { if (it.kind === 'node') items.push([it.node, it.include]); walk(it.children || []) }) })(after.manuscript.items)
+  assert.deepStrictEqual(items.filter(x => x[0] === 'c1'), [['c1', true]])
+  assert.strictEqual(r.summary.chaptersAdded, 1)
+})
+
+test('reimport: a chapter with no text at first that has one now gets it, on the same node', () => {
+  const orig = original(), dir = path.join(tmp(), 'Book')
+  const p = Store.readProject(orig).project
+  p.elements.nodes.find(x => x.data.id === 'c2').data.fragment = null
+  Store.writeProject(orig, p)
+  TS.fromProject(orig, dir, { targetLang: 'en' })
+  p.elements.nodes.find(x => x.data.id === 'c2').data.fragment = 'manuscript/sezgi.md'
+  Store.writeProject(orig, p)
+  TS.reimport(dir, {})
+  const after = Store.readProject(dir).project
+  assert.strictEqual(after.elements.nodes.filter(x => x.data.id === 'c2').length, 1)
+  assert.strictEqual(after.elements.nodes.find(x => x.data.id === 'c2').data.fragment, 'manuscript/sezgi.md')
+  assert.ok(read(dir, 'manuscript/sezgi.md').includes('{.orig}'))
+})
+
+test('reimport from Markdown: a renamed chapter at the same place is the same chapter; the front matter whatever its title', () => {
+  const src = path.join(tmp(), 'book.md')
+  fs.writeFileSync(src, 'Vorwort.\n\n## Eins\n\nA.\n\n## Zwei\n\nB.\n')
+  const dir = path.join(tmp(), 'Kitap')
+  TS.fromMarkdown(src, dir, { level: 2, originalLang: 'de', targetLang: 'tr', title: 'Buch', preTitle: 'Ön metin' })
+  const info = JSON.parse(read(dir, 'original/original.json'))
+  const eins = info.chapters[1].file
+  fs.writeFileSync(path.join(dir, eins), read(dir, eins).replace('A.', 'Bir.'))
+  fs.writeFileSync(src, 'Vorwort.\n\n## Eins (revidiert)\n\nA.\n\n## Zwei\n\nB.\n')
+  const r = TS.reimport(dir, { preTitle: 'Front matter' })
+  assert.deepStrictEqual([r.summary.chaptersAdded, r.summary.chaptersRemoved], [0, 0])
+  assert.ok(read(dir, eins).includes('Bir.'))
+  const items = Store.readProject(dir).project.manuscript.items
+  assert.ok(items.every(it => it.include !== false) && items.length === 3)
+})
+
+test('reimport: when writing fails half way, the next re-import still finds the changes', () => {
+  const orig = original(), dir = path.join(tmp(), 'Book')
+  TS.fromProject(orig, dir, { targetLang: 'en' })
+  const rel = 'manuscript/giris.md'
+  fs.writeFileSync(path.join(dir, rel), read(dir, rel).replace('İkinci paragraf.', 'Second paragraph.'))
+  Store.writeFragments(orig, [{ path: rel, text: '# Giriş\n\nİlk paragraf. ^keep01\n\nİkinci paragraf, düzeltildi.\n' }])
+  const keep = Store.writeProject
+  Store.writeProject = () => { throw new Error('disk full') }
+  try { assert.throws(() => TS.reimport(dir, {}), /disk full/) } finally { Store.writeProject = keep }
+  const r = TS.reimport(dir, {})
+  assert.strictEqual(r.summary.changed, 1)
+  const node = Store.readProject(dir).project.elements.nodes.find(n => n.data.id === 'c1').data
+  assert.deepStrictEqual(Object.values(node.trMarks.stale), ['İkinci paragraf.'])
+})
+
+test('reimport: the old copy of the Original is backed up before it is replaced', () => {
+  const orig = original(), dir = path.join(tmp(), 'Book')
+  TS.fromProject(orig, dir, { targetLang: 'en' })
+  const rel = 'manuscript/giris.md'
+  Store.writeFragments(orig, [{ path: rel, text: '# Giriş\n\nİlk paragraf. ^keep01\n\nİkinci paragraf, düzeltildi.\n' }])
+  TS.reimport(dir, {})
+  const names = fs.readdirSync(path.join(dir, '.mentegraf', 'backups', 'text'))
+  assert.ok(names.some(n => n.startsWith('original__manuscript__giris--')), names.join(','))
+})
+
+test('reimport: ids an older project left on ::: lines and rules are dropped, not reported as removed', () => {
+  const src = path.join(tmp(), 'book.md')
+  fs.writeFileSync(src, '## Eins\n\n::: {.note}\n\nA.\n\n:::\n\n* * *\n')
+  const dir = path.join(tmp(), 'Kitap')
+  TS.fromMarkdown(src, dir, { level: 2, originalLang: 'de', targetLang: 'tr', title: 'Buch' })
+  const rel = JSON.parse(read(dir, 'original/original.json')).chapters[0].file
+  const legacy = t => t.replace('::: {.note}', '::: {.note} ^aaaa01').replace(/^:::$/m, '::: ^cccc03').replace('* * *', '* * * ^dddd04')
+  fs.writeFileSync(path.join(dir, 'original', rel), legacy(read(dir, 'original/' + rel)))
+  fs.writeFileSync(path.join(dir, rel), legacy(read(dir, rel)))
+  const r = TS.reimport(dir, {})
+  assert.strictEqual(r.summary.removed, 0)
+  assert.ok(!/\^(aaaa01|cccc03|dddd04)/.test(read(dir, rel)), read(dir, rel))
+  assert.strictEqual(TS.progress(dir, {}).chapters[rel].removed.length, 0)
+})
+
 console.log(passed + ' passed' + (process.exitCode ? ', some FAILED' : ''))

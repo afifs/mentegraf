@@ -260,4 +260,41 @@ test('progress: changed-in-the-Original paragraphs are not done; paragraphs gone
   assert.deepStrictEqual(p.removed.map(x => tr.slice(x.from, x.to)), ['Old three. ^cccc03'])
 })
 
+test('applyChanges: a paragraph marked as is is translated work: left alone and recorded', () => {
+  const old = 'Quote: lorem ipsum. ^bbbb02\n'
+  const r = T.align(old, 'Quote: lorem ipsum dolor sit.\n', gen())
+  const trans = 'Quote: lorem ipsum. ^bbbb02\n'
+  const a = T.applyChanges(trans, r.text, r, { same: ['bbbb02'] })
+  assert.strictEqual(a.text, trans)
+  assert.deepStrictEqual(a.stale, { bbbb02: 'Quote: lorem ipsum.' })
+})
+
+test('applyChanges: a paragraph of several lines (Pandoc wraps) gets the blue mark on one line', () => {
+  const old = 'One two three\nfour five six. ^aaaa01\n'
+  const r = T.align(old, 'One two three\nfour five six seven.\n', gen())
+  const a = T.applyChanges(old, r.text, r, {})
+  assert.strictEqual(a.text, '[One two three four five six seven.]{.orig} ^aaaa01\n')
+  const added = T.align('', 'A new\nwrapped one.\n', gen())
+  assert.strictEqual(T.applyChanges('', added.text, added, {}).text, '[A new wrapped one.]{.orig} ^gen001\n')
+  assert.strictEqual(T.progress(a.text, r.text, {}).untranslated.length, 1)
+})
+
+test('dropStrayIds: ids left on ::: lines, rules and code (older projects) go; paragraphs keep theirs', () => {
+  const t = '::: {.note} ^aaaa01\n\nText. ^bbbb02\n\n:::  ^cccc03\n\n* * * ^dddd04\n'
+  assert.strictEqual(T.dropStrayIds(t), '::: {.note}\n\nText. ^bbbb02\n\n:::\n\n* * *\n')
+  const r = T.align(t, '::: {.note}\n\nText.\n\n:::\n\n* * *\n', gen())
+  assert.deepStrictEqual([r.removed, r.added, r.changed], [[], [], []])
+})
+
+test('align: 300 paragraphs, every one changed, in well under a second', () => {
+  const para = i => Array.from({ length: 60 }, (_, k) => 'w' + ((i * 7 + k) % 400)).join(' ') + '.'
+  const old = Array.from({ length: 300 }, (_, i) => para(i) + ' ^p' + String(i).padStart(4, '0')).join('\n\n') + '\n'
+  const now = Array.from({ length: 300 }, (_, i) => para(i).replace('.', ' extra.')).join('\n\n') + '\n'
+  const t0 = Date.now()
+  const r = T.align(old, now, gen())
+  const ms = Date.now() - t0
+  assert.strictEqual(r.changed.length, 300)
+  assert.ok(ms < 1000, ms + ' ms')
+})
+
 console.log(passed + ' passed')

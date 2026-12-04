@@ -1163,5 +1163,5 @@ module.exports = {
   atomicWrite, classify, isProjectDir, readProject, writeProject, convertLegacy, checkNewProjectDir,
   TEXT_DIRS, slugify, fragmentAbs, newFragmentPath, readFragment, writeFragments, copyTextFolders,
   normalizeManuscript, normalizeClassification, countWords, fragmentStats, foldText, listTexts, searchTexts, mentionCounts, spellingVariants, similarParagraphs, punctuationIssues, assetKind, importAsset,
-  backupsToDrop, backup, readTemplates, writeTemplate, TEMPLATE_DIR, translationMarks
+  backupsToDrop, backup, backupText, readTemplates, writeTemplate, TEMPLATE_DIR, translationMarks
 }
