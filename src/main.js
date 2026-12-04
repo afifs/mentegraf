@@ -40,6 +40,9 @@ const MENU_LABELS = {
     newProjectTitle: 'Yeni proje klasörü', newProjectName: 'Yeni Proje', createBtn: 'Oluştur',
     newTranslation: 'Yeni çeviri projesi…', trFrom: 'Orijinal nereden gelsin?', trFromDetail: 'Orijinal yalnızca okunur; ona hiçbir şey yazılmaz. Çeviri projesinde orijinalin bir kopyası tutulur.', trFromProject: 'Mentegraf projesi', trFromMarkdown: 'Markdown dosyası', cancel: 'Vazgeç',
     trPickProject: 'Orijinal Mentegraf projesinin klasörünü seçin', trPickMarkdown: 'Orijinal Markdown dosyasını seçin', trNotProject: 'Bu klasörde bir Mentegraf projesi yok.',
+    trReimport: 'Orijinali yeniden içe aktar…', trReimportSaveFirst: 'Önce projeyi kaydedin.', trReimportSaveDetail: 'Orijinal yeniden içe aktarılırken çeviri metinleri diskten okunur; kaydedilmemiş düzenlemeler kaybolmasın diye önce kaydedin.',
+    trNoOriginal: 'Orijinal bulunamadı.', trNoOriginalDetail: 'Orijinal taşınmış ya da silinmiş olabilir: %p', trLocate: 'Yerini göster', trReimportDone: 'Orijinal yeniden içe aktarıldı',
+    trReimportSummary: 'Değişen paragraf: %c (çevirisi olup yeniden bakılacak: %s)\nYeni paragraf: %a\nOrijinal\'den silinen paragraf: %r\nYeni bölüm: %ca · Orijinal\'de artık olmayan bölüm: %cr\n\nÖnce bir yedek alındı.',
     trLevel: 'Bölümler hangi başlık düzeyinde başlıyor?', trLevelDetail: 'Bir üst düzeydeki başlıklar kısım olur. Belgedeki en üst düzey: %l', trOrigLang: 'Orijinalin dili?', trTargetLang: 'Çevirinin dili?', trNewName: 'Çeviri', trError: 'Çeviri projesi kurulamadı', trPreTitle: 'Ön metin', trWarnings: 'Uyarılar', trMissingText: 'Metni bulunamadı: %f', trPictures: 'Resimler kopyalanmadı, elle eklenmeli: %f', trSame: 'Orijinal ile çeviri aynı dilde olamaz.',
     notEmpty: 'Bu adla dolu bir klasör zaten var. Başka bir ad seçin.',
     notFolder: 'Bu adla bir dosya zaten var. Başka bir ad seçin.',
@@ -77,6 +80,9 @@ const MENU_LABELS = {
     newProjectTitle: 'New project folder', newProjectName: 'New Project', createBtn: 'Create',
     newTranslation: 'New Translation Project…', trFrom: 'Where does the Original come from?', trFromDetail: 'The Original is only read; nothing is written to it. The translation project keeps a copy of it.', trFromProject: 'Mentegraf project', trFromMarkdown: 'Markdown file', cancel: 'Cancel',
     trPickProject: 'Choose the folder of the Original Mentegraf project', trPickMarkdown: 'Choose the Original Markdown file', trNotProject: 'There is no Mentegraf project in this folder.',
+    trReimport: 'Re-import the Original…', trReimportSaveFirst: 'Save the project first.', trReimportSaveDetail: 'Re-importing reads the translation texts from disk; save first so that no unsaved edit is lost.',
+    trNoOriginal: 'The Original was not found.', trNoOriginalDetail: 'It may have been moved or deleted: %p', trLocate: 'Show where it is', trReimportDone: 'The Original was re-imported',
+    trReimportSummary: 'Changed paragraphs: %c (already translated, to look at again: %s)\nNew paragraphs: %a\nParagraphs removed from the Original: %r\nNew chapters: %ca · Chapters no longer in the Original: %cr\n\nA backup was made first.',
     trLevel: 'At which heading level do chapters begin?', trLevelDetail: 'Headings one level up become parts. Top level in the document: %l', trOrigLang: 'Language of the Original?', trTargetLang: 'Language of the Translation?', trNewName: 'Translation', trError: 'The translation project could not be made', trPreTitle: 'Front matter', trWarnings: 'Warnings', trMissingText: 'Text not found: %f', trPictures: 'Pictures were not copied, add them by hand: %f', trSame: 'The Original and the Translation cannot be in the same language.',
     notEmpty: 'A folder with this name already exists and is not empty. Choose another name.',
     notFolder: 'A file with this name already exists. Choose another name.',
@@ -560,6 +566,7 @@ function loadDir(dir) {
   send('file-opened', data, currentDir, { recovered: !!recovered })
   updateTitle()
   showWarnings(res.warnings)
+  buildMenu()                 // "Re-import the Original" is for translation projects
 }
 
 // Open a project.mentegraf manifest, or convert an old single-file project.
@@ -602,6 +609,7 @@ function newProject() {
   syncProjectWords()
   isDirty = false
   updateTitle()
+  buildMenu()
   send('menu-action', 'new')
 }
 
@@ -672,6 +680,38 @@ async function newTranslationProject() {
     const lines = res.warnings.map(w => (w.kind === 'pictures' ? L.trPictures : L.trMissingText).replace('%f', w.file))
     dialog.showMessageBox(mainWindow, { type: 'warning', message: L.trWarnings, detail: lines.join('\n') })
   }
+}
+
+// Is the open project a translation project (translationStore.js)?
+function isTranslationProject() {
+  if (!currentDir) return false
+  try { return JSON.parse(fs.readFileSync(path.join(currentDir, ProjectStore.MANIFEST), 'utf8')).kind === 'translation' } catch (e) { return false }
+}
+
+// File → Re-import the Original: bring the Original's changes into the translation project
+// (translationStore.reimport). The project must be saved; the Original is only read.
+async function reimportOriginal() {
+  const L = labels()
+  if (!isTranslationProject()) return
+  if (isDirty) { await dialog.showMessageBox(mainWindow, { type: 'info', message: L.trReimportSaveFirst, detail: L.trReimportSaveDetail }); return }
+  const dir = currentDir
+  let res = null, opts = { preTitle: L.trPreTitle }
+  try { res = TranslationStore.reimport(dir, opts) } catch (e) {
+    if (e.code !== 'no-original') { dialog.showErrorBox(L.trError, e.message); return }
+    let kind = 'mentegraf'
+    try { kind = JSON.parse(fs.readFileSync(path.join(dir, 'original', 'original.json'), 'utf8')).origin.kind } catch (er) { /* keep */ }
+    const r = await dialog.showMessageBox(mainWindow, { type: 'warning', message: L.trNoOriginal, detail: L.trNoOriginalDetail.replace('%p', e.message.replace(/^.*: /, '')), buttons: [L.trLocate, L.cancel], cancelId: 1, noLink: true })
+    if (r.response !== 0) return
+    const pick = await dialog.showOpenDialog(mainWindow, kind === 'mentegraf'
+      ? { title: L.trPickProject, properties: ['openDirectory'] }
+      : { title: L.trPickMarkdown, properties: ['openFile'], filters: [{ name: 'Markdown', extensions: ['md', 'markdown', 'txt'] }] })
+    if (pick.canceled || !pick.filePaths[0]) return
+    try { res = TranslationStore.reimport(dir, Object.assign({}, opts, { originPath: pick.filePaths[0] })) } catch (er) { dialog.showErrorBox(L.trError, er.message); return }
+  }
+  loadDir(dir)
+  const s = res.summary
+  dialog.showMessageBox(mainWindow, { type: 'info', message: L.trReimportDone,
+    detail: L.trReimportSummary.replace('%ca', s.chaptersAdded).replace('%cr', s.chaptersRemoved).replace('%c', s.changed).replace('%s', s.stale).replace('%a', s.added).replace('%r', s.removed) })
 }
 
 async function saveFileAs() {
@@ -760,6 +800,7 @@ function buildMenu() {
       submenu: [
         { label: L.newProject, accelerator: 'CmdOrCtrl+N', click: newProject },
         { label: L.newTranslation, click: () => { void newTranslationProject() } },
+        { label: L.trReimport, enabled: isTranslationProject(), click: () => { void reimportOriginal() } },
         { label: L.open, accelerator: 'CmdOrCtrl+O', click: openFile },
         { label: L.save, accelerator: 'CmdOrCtrl+S', click: () => mainWindow.webContents.send('menu-action', 'save') },
         { label: L.saveAs, accelerator: 'CmdOrCtrl+Shift+S', click: saveFileAs },
