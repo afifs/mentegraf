@@ -18,8 +18,9 @@
       var w = typeof x === 'string' ? x : (x && typeof x.madde === 'string' ? x.madde : '')
       w = w.trim()
       if (!w) return
-      var k = T.fold(w)
-      if (!m.has(k)) m.set(k, w.toLocaleLowerCase('tr'))
+      var k = T.fold(w), e = w.toLocaleLowerCase('tr'), had = m.get(k)
+      // folded alike (hala / hâlâ, zihni / zihnî): the plain form is kept
+      if (!had || (/[âîû]/.test(had) && !/[âîû]/.test(e))) m.set(k, e)
     })
     return m
   }
@@ -35,8 +36,10 @@
     word = String(word || '')
     if (!words || !words.size) return word
     rules = rules || {}
-    var f = T.fold(word).replace(/['’]/g, ''), cap = /^\p{Lu}/u.test(word)
-    var hit = function (k) { var e = words.get(k); return e ? (cap ? upFirst(e) : e) : null }
+    var f = T.fold(word).replace(/['’]/g, ''), cap = /^\p{Lu}/u.test(word), circ = /[âîû]/i.test(word)
+    var get = function (k) { return words.get ? words.get(k) : (words.has(k) ? k : null) }
+    // a headword with a circumflex (zihnî) only for a word written with one
+    var hit = function (k) { var e = get(k); return e && (circ || !/[âîû]/.test(e)) ? (cap ? upFirst(e) : e) : null }
     for (var len = f.length; len >= 2; len--) {
       var p = f.slice(0, len), rest = f.slice(len)
       if (!restOk(rest, rules)) continue

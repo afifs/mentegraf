@@ -414,7 +414,8 @@
   // A text read once for the glossary: its folded words, with their places.
   function termText(text) {
     var src = fold(text), words = [], m, re = /[\p{L}\p{N}'’]+/gu
-    while ((m = re.exec(src))) words.push({ w: m[0], b: bare(m[0]), from: m.index, to: m.index + m[0].length })
+    // c: written with a circumflex (zihnî, resmî: not the noun with a dropped vowel)
+    while ((m = re.exec(src))) words.push({ w: m[0], b: bare(m[0]), from: m.index, to: m.index + m[0].length, c: /[âîûÂÎÛ]/.test(text.slice(m.index, m.index + m[0].length)) })
     return { src: src, words: words }
   }
   // A term made ready for matching (rules: Languages.termRules; exact: whole words only).
@@ -429,7 +430,7 @@
   // Does the last word w (bare, folded) end the term the way the language allows: exact, a prefix with
   // inflections (agglutinative: maxSuffix letters, suffixRe; a softened last letter; a compound's
   // plural: hatası → hataları), with one of the endings (suffixes), or a regular variant (theory → theories).
-  function lastOk(m, w) {
+  function lastOk(m, w, circumflex) {
     var last = m.words[m.words.length - 1], r = m.rules
     if (w === last) return true
     if (m.exact) return false
@@ -443,14 +444,19 @@
         if (pl && w.indexOf(c[1]) === 0 && restOk(c[1], pl[1])) return true
       }
     }
-    if (r.agglutinative && r.words && vowelDropped(w, last, r)) return true
+    if (r.agglutinative && r.words && !circumflex && vowelDropped(w, last, r)) return true
     if (r.suffixes && w.indexOf(last) === 0 && r.suffixes.indexOf(w.slice(last.length)) >= 0) return true
     return (r.variants || []).some(function (v) { return last.length > v[0].length + 1 && last.slice(-v[0].length) === v[0] && w === last.slice(0, -v[0].length) + v[1] })
   }
   // Does the folded word w carry `last` (a folded term word ending vowel + consonant, two syllables:
   // zihin, akıl, oğul) with its last vowel dropped and a vowel suffix (zihni, aklın)? Only with the
   // TDK word list (r.words, tdkWords.js), and not when w is the inflection of another headword.
+  var droppingSets = new WeakMap()
   function vowelDropped(w, last, r) {
+    if (!Array.isArray(r.dropping)) return false
+    var set = droppingSets.get(r.dropping)
+    if (!set) { set = new Set(r.dropping.map(fold)); droppingSets.set(r.dropping, set) }
+    if (!set.has(last)) return false
     var m = /^(.*[aeiou].*)([^aeiou])([iu])([^aeiou])$/.exec(last)
     if (!m || (last.match(/[aeiou]/g) || []).length !== 2) return false
     var drop = m[1] + m[2] + m[4], rest = w.slice(drop.length)
@@ -472,7 +478,7 @@
         if (ws[i + k].b !== m.words[k]) ok = false
         else if (!SEP_RE.test(tt.src.slice(ws[i + k].to, ws[i + k + 1].from))) ok = false
       }
-      if (ok && lastOk(m, ws[i + n - 1].b)) return true
+      if (ok && lastOk(m, ws[i + n - 1].b, ws[i + n - 1].c)) return true
     }
     return false
   }
@@ -567,7 +573,7 @@
         if (ws[i + k].b !== m.words[k]) ok = false
         else if (!SEP_RE.test(tt.src.slice(ws[i + k].to, ws[i + k + 1].from))) ok = false
       }
-      if (ok && lastOk(m, ws[i + n - 1].b)) out.push([ws[i].from, ws[i + n - 1].to])
+      if (ok && lastOk(m, ws[i + n - 1].b, ws[i + n - 1].c)) out.push([ws[i].from, ws[i + n - 1].to])
     }
     return out
   }

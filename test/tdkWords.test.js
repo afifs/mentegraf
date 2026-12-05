@@ -53,4 +53,20 @@ test('termFound: vowel drop with the word list; not when the word is another ent
   assert.strictEqual(T.termFound('zihnin', 'zihin', withAdj), true)
 })
 
+test('review: circumflexed headwords, nouns that never drop a vowel, a Set for a list', () => {
+  const list = W.index(['zihin', 'zihnî', 'akıl', 'aklî', 'resim', 'resmî', 'bilim', 'ölüm', 'asıl', 'asla'])
+  const rules = Object.assign({}, tr, { words: list })
+  assert.strictEqual(W.lemma('zihni', list, tr), 'zihin')
+  assert.strictEqual(W.lemma('aklıma', list, tr), 'akıl')
+  assert.strictEqual(W.lemma('zihnî', list, tr), 'zihnî', 'written with the circumflex: the adjective')
+  assert.strictEqual(T.termFound('kişinin zihni', 'zihin', rules), true)
+  assert.strictEqual(T.termFound('zihnî bir yorgunluk', 'zihin', rules), false, 'the adjective is not the noun')
+  assert.strictEqual(T.termFound('resmî kayıt', 'resim', rules), false)
+  assert.strictEqual(T.termFound('bilme isteği', 'bilim', rules), false, 'bilim never drops its vowel')
+  assert.strictEqual(T.termFound('ölme korkusu', 'ölüm', rules), false)
+  assert.strictEqual(T.termFound('asla', 'asıl', rules), false, 'another headword')
+  assert.strictEqual(T.termFound('aslında', 'asıl', rules), true)
+  assert.strictEqual(W.lemma('aaa', new Set(['aaa']), tr), 'aaa')
+})
+
 console.log(passed + ' passed' + (process.exitCode ? ', some FAILED' : ''))

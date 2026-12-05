@@ -34,6 +34,9 @@
     numberFormat: { group: '.', decimal: ',' },
     terms: {
       agglutinative: true, maxSuffix: 12, softening: true, compound: true, suffixes: [],
+      // nouns that drop their last vowel before a vowel suffix (zihin → zihni); a closed class:
+      // bilim, ölüm, durum never do (with the TDK word list only: translationCore.vowelDropped)
+      dropping: ['ağız', 'akıl', 'akis', 'alın', 'asıl', 'azim', 'bağır', 'beniz', 'beyin', 'boyun', 'burun', 'cisim', 'cürüm', 'devir', 'emir', 'fikir', 'geniz', 'göğüs', 'gönül', 'hacim', 'hapis', 'hasım', 'hayır', 'hazım', 'hüküm', 'ilim', 'isim', 'izin', 'kabir', 'kadir', 'kahır', 'karın', 'kasır', 'katil', 'kayıt', 'kayın', 'keşif', 'kısım', 'koyun', 'lütuf', 'metin', 'meyil', 'nabız', 'nakil', 'nefis', 'nehir', 'nesil', 'nesir', 'nutuk', 'oğul', 'omuz', 'ömür', 'resim', 'rızık', 'sabır', 'sıfır', 'şehir', 'şekil', 'şükür', 'tavır', 'vakit', 'vasıf', 'zehir', 'zihin', 'zikir', 'zulüm'],
       suffixRe: /^(?:l[ae]r)?(?:[iu]?m[iu]z|[iu]?n[iu]z|l[ae]r[iu]|s?[iu]|[iu]?m|[iu]?n)?(?:y?[iu]|n[iu]|y?[ae]|n[ae]|n?[dt][ae]n?|n?[dt][ae]ki|ki|y?l[ae]|n?[iu]n)?(?:y?[dt][iu]r?|y?m[iu]s|y?s[ae])?$/
     },
     glossHint: /\(İng\.\s+[*_]?([^)*_,]+?)[*_]?\s*(?:,[^)]*)?\)/gu

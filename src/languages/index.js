@@ -23,6 +23,7 @@
     var out = { agglutinative: !!t.agglutinative, maxSuffix: t.maxSuffix || 0, softening: !!t.softening, suffixes: (t.suffixes || []).slice() }
     if (t.suffixRe) out.suffixRe = t.suffixRe
     if (t.compound) out.compound = true
+    if (t.dropping) out.dropping = t.dropping.slice()
     if (t.variants) out.variants = t.variants.map(function (v) { return v.slice() })
     return out
   }
