@@ -461,4 +461,23 @@ test('translationSearch: chapters in order, unsaved text, hidden untranslated, t
   assert.deepStrictEqual(asIs.results.map(x => x.state), ['same'])
 })
 
+test('TDK word list: better suggestions; vowel drop in the checks; nothing without it', () => {
+  const orig = original()
+  Store.writeFragments(orig, [{ path: 'manuscript/sezgi.md', text: "# Sezgi\n\nKazlarda damgalanmayı (İng. *imprinting*) gördü; Deacon'ın yokluksal (İng. *absential*) yapıları.\n" },
+    { path: 'manuscript/giris.md', text: '# Giriş\n\nZihni karışık.\n' }])
+  const dir = path.join(tmp(), 'Book')
+  TS.fromProject(orig, dir, { targetLang: 'en' })
+  const before = TS.glossarySuggestions(dir).items.filter(x => x.source === 'text').map(x => x.original)
+  assert.deepStrictEqual(before, ['Kazlarda damgalanmayı', "Deacon'ın yokluksal"], 'without the list: the guess as before')
+  TS.setTurkishWords(['damgalanma', 'kaz', 'zihin', 'karışık'])
+  try {
+    assert.deepStrictEqual(TS.glossarySuggestions(dir).items.filter(x => x.source === 'text').map(x => x.original), ['damgalanma', 'yokluksal'])
+    const rel = 'manuscript/giris.md'
+    fs.writeFileSync(path.join(dir, rel), read(dir, rel).replace('Zihni karışık.', 'Confused.'))
+    TS.writeGlossary(dir, [{ original: 'zihin', target: 'mind' }])
+    assert.deepStrictEqual(TS.progress(dir, {}).chapters[rel].glossary.map(h => h.missing), [['zihin → mind']])
+  } finally { TS.setTurkishWords(null) }
+  assert.deepStrictEqual(TS.progress(dir, {}).chapters['manuscript/giris.md'].glossary, [], 'without the list: zihni is not zihin')
+})
+
 console.log(passed + ' passed' + (process.exitCode ? ', some FAILED' : ''))

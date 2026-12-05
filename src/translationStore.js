@@ -17,10 +17,22 @@ const ProjectStore = require('./projectStore')
 const ProjectFormat = require('./projectFormat')
 const T = require('./translationCore')
 const Languages = require('./languages')
+const TdkWords = require('./tdkWords')
 const { stripFrontMatter } = require('./compiler')
 
 const DEFAULT_TYPES = require('./config/categories.json')
 const DEFAULT_CONNECTIONS = require('./config/connections.json')
+
+// The TDK word list (main.js loads and refreshes it; tdkWords.js): folded headword → headword, or
+// null. With it, Turkish terms also match with a dropped vowel (zihin → zihni) and the glossary
+// suggestions find the Turkish term's bounds and bare form.
+let turkishWords = null
+function setTurkishWords(list) { turkishWords = list instanceof Map ? list : (list ? TdkWords.index(list) : null) }
+function rulesFor(lang) {
+  const r = Languages.termRules(lang)
+  if (lang === 'tr' && turkishWords && turkishWords.size) r.words = turkishWords
+  return r
+}
 
 // The last checks of every chapter (progress), by project folder and text path: { sig, value }.
 const checkCache = new Map()
@@ -181,10 +193,10 @@ function progress(dir, opts) {
   const langs = langsOf(dir)
   const checkOpts = {
     origFmt: Languages.numberFormat(langs.orig), fmt: Languages.numberFormat(langs.target),
-    origRules: Languages.termRules(langs.orig), transRules: Languages.termRules(langs.target),
+    origRules: rulesFor(langs.orig), transRules: rulesFor(langs.target),
     terms: Array.isArray(opts.glossary) ? opts.glossary : readGlossary(dir).terms
   }
-  const checkSig = JSON.stringify([langs, checkOpts.terms])
+  const checkSig = JSON.stringify([langs, checkOpts.terms, turkishWords ? turkishWords.size : 0])
   Object.keys(saved).forEach(rel => {
     let orig = null, text = typeof overrides[rel] === 'string' ? overrides[rel] : null
     try { orig = fs.readFileSync(path.join(dir, 'original', rel), 'utf8') } catch (e) { return }
@@ -289,7 +301,9 @@ function glossarySuggestions(dir) {
         if (!tail) continue
         let words = tail[1].split(/[ \t]+/)
         if (words.length === 2 && FUNCTION_WORDS.has(T.fold(words[0]))) words = words.slice(1)
-        add({ original: words.join(' '), target: m[1].trim(), source: 'text', context: before.split('\n').pop().slice(-60) + m[0] })
+        // with the TDK list: the term's bounds and bare form (kazlarda damgalanmayı → damgalanma)
+        const better = langsOf(dir).orig === 'tr' ? TdkWords.phrase(before.split('\n').pop(), turkishWords, rulesFor('tr')) : null
+        add({ original: better || words.join(' '), target: m[1].trim(), source: 'text', context: before.split('\n').pop().slice(-60) + m[0] })
       }
     })
   }
@@ -323,7 +337,7 @@ function translationSearch(dir, query, opts) {
   const marks = opts.marks && typeof opts.marks === 'object' ? opts.marks : {}
   const saved = ProjectStore.translationMarks(dir) || {}
   const langs = langsOf(dir)
-  const cOpts = { query: q, side, substring: !!opts.substring, origRules: Languages.termRules(langs.orig), transRules: Languages.termRules(langs.target) }
+  const cOpts = { query: q, side, substring: !!opts.substring, origRules: rulesFor(langs.orig), transRules: rulesFor(langs.target) }
   const hide = opts.onlyTranslated !== false
   let info = null
   try { info = JSON.parse(fs.readFileSync(path.join(dir, 'original', 'original.json'), 'utf8')) } catch (e) { info = null }
@@ -507,4 +521,4 @@ function reimport(dir, opts) {
   return { summary }
 }
 
-module.exports = { fromProject, fromMarkdown, prepare, progress, reimport, readGlossary, writeGlossary, glossarySuggestions, translationSearch }
+module.exports = { fromProject, fromMarkdown, prepare, progress, reimport, readGlossary, writeGlossary, glossarySuggestions, translationSearch, setTurkishWords }

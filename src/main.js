@@ -569,6 +569,38 @@ function showWarnings(warnings) {
   dialog.showMessageBox(mainWindow, { type: 'warning', title: L.warningsTitle, message: L.warningsMsg, detail: lines.join('\n') })
 }
 
+// The TDK word list (https://sozluk.gov.tr/data/autocomplete.json, not a published API): read from
+// userData once a Turkish translation project is open, fetched in the background when missing or
+// older than 90 days. Without it everything works as before (tdkWords.js, translationStore.js).
+const TDK_WORDS_URL = 'https://sozluk.gov.tr/data/autocomplete.json'
+let tdkWordsState = 'none'          // none → loaded | fetching | failed
+function tdkWordsFile() { return path.join(app.getPath('userData'), 'tdk-maddeler.json') }
+async function ensureTurkishWords() {
+  const langs = translationLangs()
+  if (!langs || (langs.orig !== 'tr' && langs.target !== 'tr') || tdkWordsState === 'fetching') return
+  let saved = null
+  try { saved = JSON.parse(fs.readFileSync(tdkWordsFile(), 'utf8')) } catch (e) { saved = null }
+  if (saved && Array.isArray(saved.words) && tdkWordsState === 'none') { TranslationStore.setTurkishWords(saved.words); tdkWordsState = 'loaded' }
+  const old = !saved || !saved.fetched || Date.now() - Date.parse(saved.fetched) > 90 * 864e5
+  if (!old || tdkWordsState === 'failed') return
+  tdkWordsState = 'fetching'
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 20000)
+  try {
+    const res = await require('electron').net.fetch(TDK_WORDS_URL, { signal: ctl.signal })
+    if (!res.ok) throw new Error('HTTP ' + res.status)
+    const list = JSON.parse(await res.text())
+    const words = (Array.isArray(list) ? list : []).map(x => x && typeof x.madde === 'string' ? x.madde.trim() : '').filter(Boolean)
+    if (words.length < 1000) throw new Error('short list')
+    fs.mkdirSync(path.dirname(tdkWordsFile()), { recursive: true })
+    fs.writeFileSync(tdkWordsFile(), JSON.stringify({ fetched: new Date().toISOString(), source: TDK_WORDS_URL, words }) + '\n')
+    TranslationStore.setTurkishWords(words)
+    tdkWordsState = 'loaded'
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('translation-words-loaded')
+  } catch (e) {
+    tdkWordsState = saved ? 'loaded' : 'failed'      // an old list stays in use; no list: as before
+  } finally { clearTimeout(timer) }
+}
+
 function loadDir(dir) {
   let res
   try { res = ProjectStore.readProject(dir) } catch (e) {
@@ -579,6 +611,7 @@ function loadDir(dir) {
   pendingTemplates = null
   watchTexts()
   syncProjectWords()
+  ensureTurkishWords()
   // Older builds kept the recovery file inside the project: move it out.
   const oldRecovery = path.join(dir, '.mentegraf', 'recovery.json')
   if (fs.existsSync(oldRecovery)) {

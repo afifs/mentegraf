@@ -443,8 +443,26 @@
         if (pl && w.indexOf(c[1]) === 0 && restOk(c[1], pl[1])) return true
       }
     }
+    if (r.agglutinative && r.words && vowelDropped(w, last, r)) return true
     if (r.suffixes && w.indexOf(last) === 0 && r.suffixes.indexOf(w.slice(last.length)) >= 0) return true
     return (r.variants || []).some(function (v) { return last.length > v[0].length + 1 && last.slice(-v[0].length) === v[0] && w === last.slice(0, -v[0].length) + v[1] })
+  }
+  // Does the folded word w carry `last` (a folded term word ending vowel + consonant, two syllables:
+  // zihin, akıl, oğul) with its last vowel dropped and a vowel suffix (zihni, aklın)? Only with the
+  // TDK word list (r.words, tdkWords.js), and not when w is the inflection of another headword.
+  function vowelDropped(w, last, r) {
+    var m = /^(.*[aeiou].*)([^aeiou])([iu])([^aeiou])$/.exec(last)
+    if (!m || (last.match(/[aeiou]/g) || []).length !== 2) return false
+    var drop = m[1] + m[2] + m[4], rest = w.slice(drop.length)
+    var ok = function (x) { return x === '' || (x.length <= r.maxSuffix && (!r.suffixRe || r.suffixRe.test(x))) }
+    if (w.indexOf(drop) !== 0 || !/^[aeiou]/.test(rest) || !ok(rest)) return false
+    for (var len = w.length; len >= drop.length; len--) {
+      var k = w.slice(0, len)
+      // another headword (but not one with a circumflex: zihnî is written apart from zihni)
+      var e = r.words.get ? r.words.get(k) : (r.words.has(k) ? k : null)
+      if (k !== last && e && !/[âîû]/.test(e) && ok(w.slice(len))) return false
+    }
+    return true
   }
   function termIn(tt, m) {
     var n = m.words.length, ws = tt.words

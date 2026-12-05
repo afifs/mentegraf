@@ -17,6 +17,7 @@ contextBridge.exposeInMainWorld('mentegraf', {
   glossarySuggest: () => ipcRenderer.invoke('glossary-suggest'),
   translationSearch: (query, opts) => ipcRenderer.invoke('translation-search', query, opts),
   onConcordanceOpen: (cb) => ipcRenderer.on('concordance-open', (e, o) => cb(o)),
+  onTranslationWordsLoaded: (cb) => ipcRenderer.on('translation-words-loaded', () => cb()),
   // the word a right click picked, sent before the menu opens (synchronous, so it is there in time)
   lookupContext: (o) => ipcRenderer.sendSync('lookup-context', o),
   onGlossaryAdd: (cb) => ipcRenderer.on('glossary-add', (e, word) => cb(word)),

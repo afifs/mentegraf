@@ -305,6 +305,9 @@ var Translation = (function () {
     // only the translation items of the work queue: the other checks keep their own schedule
     if (window.Audit && Audit.refreshTrans) Audit.refreshTrans()
   }
+  // the TDK word list arrived (main.js): the checks again, with it
+  if (window.mentegraf && window.mentegraf.onTranslationWordsLoaded) window.mentegraf.onTranslationWordsLoaded(function () { if (on) scheduleProgress() })
+
   // What the main process needs to search the book as it stands: the unsaved texts and the marks.
   function searchContext() {
     var overrides = {}, marks = {}
