@@ -13,13 +13,17 @@ Mentegraf bir kitabın çevirisini de ayrı bir proje olarak tutar. Çeviri proj
 - **Mentegraf projesi:** kitap planındaki bölümler, kısımlarıyla birlikte gelir.
 - **Markdown dosyası:** örneğin Pandoc ile bir e-kitaptan dönüştürülmüş tek bir `.md`. Pencere bölüm başlığının düzeyini sorar; her bölüm başlığı bir bölüm olur, ilk başlıktan önceki metin "Ön metin" bölümü olur.
 
+![Orijinal'in nereden geleceğini soran pencere](../assets/ceviri-yeni-proje.png){#fig:ceviri-yeni-proje}
+
 Çeviri dilini de seçersiniz. Çeviri projesinin belge dili çeviri dilidir: imla, noktalama denetimi ve derleme o dile göre çalışır.
 
 Mentegraf Orijinal'in bir kopyasını projenin `original/` klasörüne koyar ve her paragrafa görünmeyen bir kimlik verir. Çeviri dosyaları Orijinal'in tam kopyasıyla başlar: çeviri, Orijinal paragrafın üzerine yazılarak yapılır.
 
 ## İki bölme
 
-Kitap planında bir bölüme tıklamak çevirisini sağda, Orijinal'ini solda açar. İmlecin bulunduğu Çeviri paragrafının Orijinal'i solda vurgulanır ve hizaya gelir; Orijinal'de bir paragrafa tıklamak da Çeviri'deki karşılığını gösterir.
+![Solda Orijinal, sağda Çeviri; ilk paragraf çevrilmiş, ötekiler henüz Orijinal'in metniyle duruyor](../assets/ceviri-iki-bolme.png){#fig:ceviri-iki-bolme}
+
+Kitap planında bir bölüme tıklamak çevirisini sağda, Orijinal'ini solda açar (@fig:ceviri-iki-bolme). İmlecin bulunduğu Çeviri paragrafının Orijinal'i solda vurgulanır ve hizaya gelir; Orijinal'de bir paragrafa tıklamak da Çeviri'deki karşılığını gösterir.
 
 - **Enter** bir paragrafı ikiye böler; iki parça aynı Orijinal paragrafa bağlı kalır.
 - Paragrafın başında **Backspace**, sonunda **Delete** onu komşusuyla birleştirir.
@@ -35,11 +39,15 @@ Her Orijinal paragraf şu durumlardan birindedir:
 - **Atlandı:** çeviride bilerek yer almıyor. **⊘** paragrafı çeviriden çıkarır; Orijinal'de soluk ve üstü çizili görünür. **↶** Orijinal'de tıklanan paragrafı geri getirir.
 - **Kayıp:** çeviride yok ama atlandı diye işaretlenmemiş (örneğin yanlışlıkla silinmiş).
 
+![Atlanan paragraf Orijinal'de üstü çizili; olduğu gibi bırakılan paragrafın solunda yeşil çizgi](../assets/ceviri-durumlar.png){#fig:ceviri-durumlar}
+
 Kitap planında her bölümün yanında çevrilen paragrafların yüzdesi, özette kitabın toplamı görünür. İş listesinde her bölüm için "çevrilmemiş" ve "kayıp" maddeleri vardır; kayıp maddeye tıklamak Orijinal'deki paragrafı gösterir.
 
 ## Orijinal değişince
 
 Yazar Orijinal'i düzelttikçe çeviri eskir. **Dosya → Orijinali yeniden içe aktar…** Orijinal'in yeni hâlini okur, eski kopyayla paragraf paragraf karşılaştırır ve sonucu bir özetle bildirir. Önce bir yedek alınır; kaydedilmemiş değişiklik varken komut çalışmaz.
+
+![Orijinal'i değişen çevrilmemiş paragraf: yeni metin mavi işaretle geldi](../assets/ceviri-orijinal-degisti.png){#fig:ceviri-orijinal-degisti}
 
 - **Çevrilmemiş** bir paragrafın Orijinal'i değiştiyse yeni metin **mavi işaretle** gelir: `[yeni metin]{.orig}`. Mavi işaret sarı işaretin araçlarıyla kabul edilir; paragraf yine çevrilmemiş sayılır.
 - **Çevrilmiş** ya da "olduğu gibi" bir paragrafın Orijinal'i değiştiyse çeviriye dokunulmaz. Paragraf **Orijinal değişti** olur: iki bölmede turuncu çizgi, üzerine gelince eski Orijinal metni. Çeviriyi güncelledikten sonra araç çubuğundaki **⟳ Güncelledim** işareti kaldırır.
@@ -82,9 +90,13 @@ Mentegraf, Türkçe bir çeviri projesi açıkken TDK'nın madde listesini arka 
 
 Çevrilmemiş, olduğu gibi, atlanmış ve "Orijinal değişti" paragraflar bu denetimlere girmez.
 
+![İş listesinde çeviri denetimleri: çevrilmemiş paragraflar, tutmayan bir sayı, farklı bir dipnot göndermesi](../assets/ceviri-is-listesi.png){#fig:ceviri-is-listesi}
+
 ## Sözlükte bakma
 
 Orijinal'de ya da Çeviri'de bir sözcüğe sağ tıklayınca **Sözlükte bak** menüsü açılır. Varsayılan sözlükler: Tureng, TDK ve Oxford Learner's Dictionaries. TDK'nın anlamları Mentegraf'ın içinde küçük bir pencerede görünür; öbürleri tarayıcıda açılır.
+
+![Sağ tık menüsü: Sözlükte bak, Daha önce nasıl çevirmiştim?, Sözlüğe ekle…](../assets/ceviri-sozlukte-bakma.png){#fig:ceviri-sozlukte-bakma}
 
 Menünün altındaki **Sözlükleri düzenle…** listeyi değiştirir: her sözlük açılıp kapatılabilir, dili ve adresi değiştirilebilir, yenisi eklenebilir. Adreste `{q}` sözcüğün yerini tutar, örneğin `https://www.collinsdictionary.com/dictionary/english/{q}`. Liste bu bilgisayardaki bütün çeviri projeleri için geçerlidir. Bir site "insan mısınız?" denetimiyle yavaşlatıyorsa (Cambridge gibi) onu buradan kapatabilirsiniz.
 
@@ -96,7 +108,9 @@ Bir terime geldiğinizde kitabın başka yerlerinde onu nasıl çevirdiğinizi g
 - seçili bir sözcükte sağ tık → **Daha önce nasıl çevirmiştim?**,
 - ya da sözlükteki bir terimin yanındaki **🔍**.
 
-Arama, Orijinal bölmesinin yerinde açılır. Her sonuçta Orijinal paragraf (bulunan söz vurgulu) ve altında çevirisi görünür; sözcük sözlükteyse karşılığı en üstte yazılır ve çevirilerde vurgulanır.
+Arama, Orijinal bölmesinin yerinde açılır. Her sonuçta Orijinal paragraf (bulunan söz vurgulu) ve altında çevirisi görünür; sözcük sözlükteyse karşılığı en üstte yazılır ve çevirilerde vurgulanır (@fig:ceviri-nasil-cevirmistim).
+
+!["lohusa" araması: sonuçlar Orijinal bölmesinin yerinde](../assets/ceviri-nasil-cevirmistim.png){#fig:ceviri-nasil-cevirmistim}
 
 - **Orijinal'de / Çeviri'de:** hangi tarafta aranacağı.
 - **Sözcük içinde de ara:** ek kuralları yerine düz arama (*değer* → *değerlendirme* de bulunur).
