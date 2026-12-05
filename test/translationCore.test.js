@@ -435,7 +435,7 @@ test('checks: 700 paragraphs and 200 glossary terms, quickly', () => {
   const ms = Date.now() - t0
   assert.strictEqual(c.glossary.length, 700)
   assert.deepStrictEqual(c.glossary[0].missing, ['tahmin hatası → prediction error'])
-  assert.ok(ms < 600, ms + ' ms')
+  assert.ok(ms < 1500, ms + ' ms')     // ~50 ms here, up to ~400 ms on a slow machine; it took 2 s (cloud) before
 })
 
 test('numbersOf: decades, section numbers, British times, bare addresses', () => {
