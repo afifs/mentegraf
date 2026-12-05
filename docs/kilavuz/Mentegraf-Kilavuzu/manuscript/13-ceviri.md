@@ -39,7 +39,7 @@ Her Orijinal paragraf şu durumlardan birindedir:
 - **Atlandı:** çeviride bilerek yer almıyor. **⊘** paragrafı çeviriden çıkarır; Orijinal'de soluk ve üstü çizili görünür. **↶** Orijinal'de tıklanan paragrafı geri getirir.
 - **Kayıp:** çeviride yok ama atlandı diye işaretlenmemiş (örneğin yanlışlıkla silinmiş).
 
-![Atlanan paragraf Orijinal'de üstü çizili; olduğu gibi bırakılan paragrafın solunda yeşil çizgi](../assets/ceviri-durumlar.png){#fig:ceviri-durumlar}
+![Atlanan paragraf Orijinal'de soluk ve üstü çizili; Çeviri'de ise yer almıyor](../assets/ceviri-durumlar.png){#fig:ceviri-durumlar}
 
 Kitap planında her bölümün yanında çevrilen paragrafların yüzdesi, özette kitabın toplamı görünür. İş listesinde her bölüm için "çevrilmemiş" ve "kayıp" maddeleri vardır; kayıp maddeye tıklamak Orijinal'deki paragrafı gösterir.
 
@@ -66,7 +66,9 @@ Yazar Orijinal'i düzelttikçe çeviri eskir. **Dosya → Orijinali yeniden içe
 
 ## Sözlük
 
-Kitap planının altındaki **Sözlük** bölümü kitabın terimlerini ve karşılıklarını tutar. **+** yeni terim ekler; bir satıra tıklamak düzenleme formunu açar:
+![Kitap planının altında Sözlük bölümü](../assets/ceviri-sozluk.png){#fig:ceviri-sozluk}
+
+Kitap planının altındaki **Sözlük** bölümü kitabın terimlerini ve karşılıklarını tutar (@fig:ceviri-sozluk). **+** yeni terim ekler; bir satıra tıklamak düzenleme formunu açar:
 
 - **Orijinal:** terim, örneğin `tahmin hatası`.
 - **Karşılık:** çeviride kullanılacak söz. Birden çok karşılık `;` ile ayrılır: `prediction error; predictive error`.
@@ -74,7 +76,9 @@ Kitap planının altındaki **Sözlük** bölümü kitabın terimlerini ve karş
 
 Orijinal bölmede bir sözcüğü seçip sağ tıkta **Sözlüğe ekle…** demek formu o terimle açar.
 
-**Önerileri getir…** sözlüğü başlatmak için öneri listesi verir: Orijinal projenin haritasındaki kavram ve terim düğümleri, metinde "(İng. …)" diye verilmiş karşılıklar. Eklemek istediklerinizi işaretlersiniz; Türkçe terim gerekirse orada düzeltilir.
+**Önerileri getir…** sözlüğü başlatmak için öneri listesi verir: Orijinal projenin haritasındaki kavram ve terim düğümleri, metinde "(İng. …)" diye verilmiş karşılıklar. Eklemek istediklerinizi işaretlersiniz; Türkçe terim gerekirse orada düzeltilir (@fig:ceviri-sozluk-oneriler).
+
+![Sözlük önerileri: metindeki "(İng. …)" karşılıklarından gelenler, altlarında geçtikleri yer](../assets/ceviri-sozluk-oneriler.png){#fig:ceviri-sozluk-oneriler}
 
 Terimler ek almış biçimleriyle bulunur: Türkçede yalnızca çekim ekleri sayılır (*tahmin hatası* → *tahmin hatasının*, *kitap* → *kitabı*), yapım ekleri sayılmaz (*değer* → *değerlendirme* bulunmaz). İngilizcede düzenli biçimler tanınır (*theory* → *theories*); düzensiz biçimler karşılık alanına ayrıca yazılır.
 

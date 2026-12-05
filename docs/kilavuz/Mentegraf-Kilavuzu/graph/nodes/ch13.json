@@ -10,7 +10,7 @@
   "tasks": [
     {
       "id": "t-13-1",
-      "text": "Ekran görüntüsü: Sözlük bölümü (ceviri-sozluk.png); Önsöz görüntülerinde deneme metni (edit, tttbhh…) temiz metinle yenilenmeli",
+      "text": "Ekran görüntüleri: Önsöz görüntülerinde Orijinal kopyasındaki deneme sözcükleri (edit, tttbhh) var; temiz bir kopyadan aynı adlarla yenilenebilir",
       "done": false,
       "passage": null,
       "created": "2026-12-05"
