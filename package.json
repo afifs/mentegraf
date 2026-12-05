@@ -1,6 +1,6 @@
 {
   "name": "mentegraf",
-  "version": "2.8.1",
+  "version": "3.0.0",
   "description": "Author's Visual Knowledge Graph Tool",
   "main": "src/main.js",
   "author": "Afif Say",

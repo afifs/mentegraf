@@ -114,6 +114,20 @@
       ]
     },
     {
+      "id": "part-7",
+      "kind": "part",
+      "title": "Çevirmek",
+      "children": [
+        {
+          "id": "ch13",
+          "kind": "node",
+          "node": "ch13",
+          "include": true,
+          "children": []
+        }
+      ]
+    },
+    {
       "id": "part-6",
       "kind": "part",
       "title": "Ekler",

@@ -1,0 +1,19 @@
+{
+  "id": "ch13",
+  "label": "Çeviri",
+  "type": "chapter",
+  "description": "Çeviri projesi: iki bölme, paragraf durumları, Orijinal'i yeniden içe aktarma, sözlük, çeviri denetimleri, sözlükte bakma, daha önce nasıl çevirmiştim.",
+  "notes": "",
+  "tags": [],
+  "fragment": "manuscript/13-ceviri.md",
+  "status": "draft",
+  "tasks": [
+    {
+      "id": "t-13-1",
+      "text": "Ekran görüntüleri: iki bölme, sözlük, arama görünümü",
+      "done": false,
+      "passage": null,
+      "created": "2026-12-05"
+    }
+  ]
+}

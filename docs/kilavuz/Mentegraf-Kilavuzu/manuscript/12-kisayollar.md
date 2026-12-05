@@ -17,7 +17,7 @@ mentegraf-node: ch12
 | Delete | seçileni sil |
 | Ctrl+R | otomatik düzen |
 | Ctrl+0 | haritanın tamamını göster |
-| Ctrl+Shift+H | metinlerde ara |
+| Ctrl+Shift+H | metinlerde ara (çeviri projesinde: daha önce nasıl çevirmiştim?) |
 | Alt + tıklama | bağlantı kur |
 | Ctrl + tıklama | çoklu seçim |
 

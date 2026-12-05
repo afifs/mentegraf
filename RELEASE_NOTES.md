@@ -1,3 +1,30 @@
+# Mentegraf v3.0.0 — Release Notes
+
+## Translation projects
+
+A new kind of project for translating a book. It has no map: the book plan on the left, the **Original** in the middle, the **Translation** on the right. The Original is read only; Mentegraf never writes to it, and the author goes on correcting it in its own project.
+
+- **File → New translation project…** from a Mentegraf project (its book plan, with parts) or from a single Markdown file (for example an e-book converted with Pandoc; the dialog asks the chapter heading level). The translation language becomes the project's document language.
+- The translation starts as a full copy of the Original; every paragraph carries a hidden id that pairs it with its Original. The paragraph at the cursor is highlighted in the other pane. Enter splits a paragraph, Backspace / Delete at its ends merge it with its neighbour; ids stay hidden, protected, and out of the compiled book.
+- **Paragraph states:** untranslated (grey line), translated, *as is* (≡, green), omitted (⊘; ↶ brings it back), missing. Percentages per chapter in the book plan and for the whole book; untranslated and missing paragraphs in the work queue. Untranslated paragraphs are skipped by the spell check and the work-queue checks.
+- **File → Re-import the Original…** reads the Original again and aligns it with the old copy, paragraph by paragraph. New words of an untranslated paragraph come in a **blue mark** (`[…]{.orig}`, accepted like a yellow mark); a translated paragraph is never touched but marked **Original changed** (orange line, the old words in a tip, ⟳ *Updated* to clear it); added paragraphs come in blue; removed ones are marked, not deleted. Chapters that leave the Original leave the compiled book and come back as the same chapter. A backup is made first.
+- **Glossary** under the book plan: Original term, translation(s) separated by `;`, note, *whole word*. *Get suggestions…* offers the concept and term nodes of the Original's map and the "(İng. …)" pairs of its text. *Add to the glossary…* from a word picked in the Original.
+- **Translation checks** in the work queue, for translated paragraphs: numbers (each language's format: 1.000,5 = 1,000.5; 19. = 19th; 1990'lar = 1990s), footnote references, citations and cross references, glossary terms not carried over. Terms are found with their inflections: in Turkish inflection suffixes only (tahmin hatası → tahmin hatasının, kitap → kitabı; not değer → değerlendirme), in English the regular forms (theory → theories).
+- **Look up in** a dictionary from the right click: Tureng, TDK and Oxford Learner's by default; TDK's meanings shown inside Mentegraf. *Edit dictionaries…* turns them on and off, changes their addresses (`{q}` for the word) or adds others; the list is per computer.
+- **How did I translate it before?** Ctrl+Shift+H in a translation project, the right click, or 🔍 on a glossary term: the word searched in the whole book, every paragraph found shown with its translation, over the Original pane. *Translated only*, *Also inside words*, Original or Translation side; a click opens the paragraph.
+- **TDK word list:** with a Turkish translation project open, Mentegraf fetches TDK's headword list once in the background (renewed every 90 days). It finds the bare form of the Turkish term in suggestions (kazlarda damgalanmayı → damgalanma) and lets terms match with a dropped vowel (zihin → zihni, akıl → aklı). Without it everything works as before.
+
+## Languages and English style
+
+- The checks follow the book's language (Settings → Document language; in a translation project, the translation language). Turkish keeps the TDK punctuation rules.
+- **English:** British English, with a style profile: **Oxford (New Hart's Rules)** — single quotes (double inside), -ize spelling, spaced en dash, no full stop after Dr — **MHRA**, or **My own rules** (quotes, spelling, dash, serial comma, title full stops chosen one by one). Spelling with a British English dictionary that also knows the -ize forms.
+
+## Other
+
+- **Italic with asterisks:** Ctrl+I and the I button write `*italic*`. Pandoc does not read an underscore inside a word, so `_kâr_ı` stayed as typed in exports; `*kâr*ı` works. Ctrl+I also takes old `_…_` italics off.
+- A heading is always a paragraph of its own, even with no blank line after it.
+- The guide has a new chapter, *Çeviri*.
+
 # Mentegraf v2.8.1 — Release Notes
 
 - Packaging fixed: the app's code goes into the package again (electron-builder 26 stopped with "src/main.js not found"), and the icons are copied next to it, where the packaged app looks for them. The Linux .deb names its maintainer and ties the running window to its menu entry.
