@@ -18,6 +18,10 @@ contextBridge.exposeInMainWorld('mentegraf', {
   // the word a right click picked, sent before the menu opens (synchronous, so it is there in time)
   lookupContext: (o) => ipcRenderer.sendSync('lookup-context', o),
   onGlossaryAdd: (cb) => ipcRenderer.on('glossary-add', (e, word) => cb(word)),
+  dictionariesGet: () => ipcRenderer.invoke('dictionaries-get'),
+  dictionariesSet: (items) => ipcRenderer.invoke('dictionaries-set', items),
+  onDictionariesEdit: (cb) => ipcRenderer.on('dictionaries-edit', () => cb()),
+  onTdkShow: (cb) => ipcRenderer.on('tdk-show', (e, o) => cb(o)),
   textSearch: (query, opts) => ipcRenderer.invoke('text-search', query, opts),
   textMentions: (terms, opts) => ipcRenderer.invoke('text-mentions', terms, opts),
   textVariants: (opts) => ipcRenderer.invoke('text-variants', opts),

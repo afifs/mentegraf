@@ -1008,7 +1008,7 @@ ipcMain.handle('spell-menu', (event, info) => new Promise((resolve) => {
   items.push({ label: uiText('ctxIgnoreInProject'), enabled: !!currentDir, click: add('ignore') })
   if (!currentDir) items.push({ label: uiText('ctxSaveFirst'), enabled: false })
   freshPick(null)
-  const look = lookupItems(word, 'trans', null)
+  const look = lookupItems(word, 'trans', event.sender, true)
   if (look.length) { items.push({ type: 'separator' }); look.forEach(x => items.push(x)) }
   items.push({ type: 'separator' })
   items.push({ label: uiText('ctxCut'), role: 'cut', enabled: !!i.hasSelection })
@@ -1036,14 +1036,50 @@ function translationLangs() {
     return { orig: t.originalLang || 'tr', target: t.targetLang || 'en' }
   } catch (e) { return null }
 }
-function lookupItems(word, side, wc) {
+// The dictionaries of the menu: the author's list (lookup.js gives its defaults and checks it).
+function dictionariesFile() { return path.join(app.getPath('userData'), 'dictionaries.json') }
+function readDictionaries() {
+  try { return Lookup.clean(JSON.parse(fs.readFileSync(dictionariesFile(), 'utf8')).items) } catch (e) { return Lookup.defaults() }
+}
+ipcMain.handle('dictionaries-get', () => ({ items: readDictionaries(), defaults: Lookup.defaults(), langs: Lookup.langs }))
+ipcMain.handle('dictionaries-set', (event, items) => {
+  try {
+    const list = Lookup.clean(items).map(({ ok, ...i }) => i)
+    fs.mkdirSync(path.dirname(dictionariesFile()), { recursive: true })
+    fs.writeFileSync(dictionariesFile(), JSON.stringify({ version: 1, items: list }, null, 2) + '\n')
+    return { items: readDictionaries() }
+  } catch (e) { return { items: readDictionaries(), error: e.message } }
+})
+
+// TDK's meanings in the app (https://sozluk.gov.tr/gts?ara=…; not a published API): read in the
+// main process, kept for the session, shown by the renderer (dictionaryPanel.js).
+const tdkCache = new Map()
+async function showTdk(wc, word) {
+  const send = (o) => { if (wc && !wc.isDestroyed()) wc.send('tdk-show', Object.assign({ word, page: 'https://sozluk.gov.tr/?ara=' + encodeURIComponent(word) }, o)) }
+  if (tdkCache.has(word)) return send({ entries: tdkCache.get(word) })
+  send({ loading: true })
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 8000)
+  try {
+    const res = await require('electron').net.fetch('https://sozluk.gov.tr/gts?ara=' + encodeURIComponent(word), { signal: ctl.signal })
+    if (!res.ok) throw new Error('HTTP ' + res.status)
+    const entries = Lookup.tdkEntries(JSON.parse(await res.text()))
+    tdkCache.set(word, entries)
+    send({ entries })
+  } catch (e) {
+    send({ error: e.name === 'AbortError' ? 'timeout' : e.message })
+  } finally { clearTimeout(timer) }
+}
+
+function lookupItems(word, side, wc, spelling) {
   const langs = translationLangs()
   word = String(word || '').trim()
   if (!langs || !word) return []
   const lang = side === 'orig' ? langs.orig : langs.target, other = side === 'orig' ? langs.target : langs.orig
-  const links = Lookup.linksFor(word, lang, other), out = []
-  if (links.length) out.push({ label: uiText('ctxLookup'), submenu: links.map(l => ({ label: l.label, click: () => require('electron').shell.openExternal(l.url) })) })
-  if (side === 'orig' && wc) out.push({ label: uiText('ctxGlossaryAdd'), click: () => { if (!wc.isDestroyed()) wc.send('glossary-add', word) } })
+  const links = Lookup.linksFor(word, lang, other, readDictionaries()), out = []
+  const sub = links.map(l => ({ label: l.label, click: () => { if (l.inApp) showTdk(wc, l.word); else require('electron').shell.openExternal(l.url) } }))
+  if (wc) { if (sub.length) sub.push({ type: 'separator' }); sub.push({ label: uiText('ctxDictionariesEdit'), click: () => { if (!wc.isDestroyed()) wc.send('dictionaries-edit') } }) }
+  if (sub.length) out.push({ label: uiText('ctxLookup'), submenu: sub })
+  if (side === 'orig' && wc && !spelling) out.push({ label: uiText('ctxGlossaryAdd'), click: () => { if (!wc.isDestroyed()) wc.send('glossary-add', word) } })
   return out
 }
 function freshPick(wc) {
