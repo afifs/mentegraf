@@ -22,6 +22,7 @@ var Translation = (function () {
     document.body.classList.toggle('translation', on)
     if (!bound) bind()
     if (window.GlossaryPanel) GlossaryPanel.show(on)
+    if (!on && window.Concordance) Concordance.hide()
     if (!on) { if (window.Writer) Writer.closeOriginal(); return }
     // The book is in the Translation's language: spelling, checks and export follow it (projects
     // made before this rule kept the Original's language in their settings).

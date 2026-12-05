@@ -497,4 +497,19 @@ test('concordance: 700 paragraphs made ready once, then searched quickly', () =>
   assert.ok(ms < 150, ms + ' ms')
 })
 
+test('concordance: apostrophes, punctuation in the query, hyphenated terms, a merged block', () => {
+  const orig = "O'nun sözü d'Alembert'e. ^aaaa01\n\n“Ehven-i şer” denir; ehven olanı. ^bbbb02\n\nİki. ^cccc03\n"
+  const tr = "His word to d'Alembert. ^aaaa01\n\nThe lesser evil, the good enough; two. ^bbbb02 ^cccc03\n"
+  const ids = q => T.concordance(tr, orig, {}, CC(q)).map(x => x.id)
+  assert.deepStrictEqual(ids("O'nun"), ['aaaa01'])
+  assert.deepStrictEqual(ids("d'Alembert"), ['aaaa01'])
+  assert.deepStrictEqual(ids('ehven.'), ['bbbb02'])
+  assert.deepStrictEqual(ids('“ehven'), ['bbbb02'])
+  assert.deepStrictEqual(ids('ehven olanı,'), ['bbbb02'])
+  assert.deepStrictEqual(ids('ehven-i şer'), ['bbbb02'])
+  const m = T.concordance(tr, orig, {}, CC('iki'))
+  assert.deepStrictEqual(m.map(x => [x.id, x.trans]), [['bbbb02', ['The lesser evil, the good enough; two.']]])
+  assert.strictEqual(T.termFound('ehven-i şer olur', 'ehven-i şer', require('../src/languages').termRules('tr')), true)
+})
+
 console.log(passed + ' passed')

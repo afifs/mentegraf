@@ -454,6 +454,11 @@ test('translationSearch: chapters in order, unsaved text, hidden untranslated, t
   const t = TS.translationSearch(dir, 'satisficing', { side: 'trans', overrides: { [rel]: unsaved } })
   assert.deepStrictEqual([t.results.length, t.glossary], [1, [{ original: 'ehven', target: 'satisficing' }]])
   assert.deepStrictEqual(TS.translationSearch(dir, 'e', {}).results, [])
+  // the kept groups follow the text: without the unsaved text the paragraph is untranslated again
+  assert.deepStrictEqual([TS.translationSearch(dir, 'ehven', {}).results.length, TS.translationSearch(dir, 'ehven', {}).hidden], [0, 3])
+  // and the marks: "as is" shows it again, with its label
+  const asIs = TS.translationSearch(dir, 'ehven', { marks: { [rel]: { same: [T.blocks(read(dir, rel))[1].ids[0]] } } })
+  assert.deepStrictEqual(asIs.results.map(x => x.state), ['same'])
 })
 
 console.log(passed + ' passed' + (process.exitCode ? ', some FAILED' : ''))

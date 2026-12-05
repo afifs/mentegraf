@@ -408,6 +408,8 @@
   }
 
   var SOFT = { p: 'b', t: 'd', k: 'g' }
+  // what may stand between a term's words: spaces, a hyphen or dash (ehven-i şer)
+  var SEP_RE = /^[\s\-‐–—]+$/
   function bare(w) { return w.replace(/['’]/g, '') }
   // A text read once for the glossary: its folded words, with their places.
   function termText(text) {
@@ -419,7 +421,8 @@
   // key: the first letters of its first word, to find the texts it may occur in.
   function termMatcher(term, rules, exact) {
     rules = rules || {}
-    var tw = fold(term).split(/\s+/).filter(Boolean).map(bare)
+    // the term's words as the texts are read (punctuation around them, as in a dragged selection, left out)
+    var tw = (fold(term).match(/[\p{L}\p{N}'’]+/gu) || []).map(bare).filter(Boolean)
     if (!tw.length) return null
     return { words: tw, rules: rules, exact: !!exact, key: tw[0].slice(0, 2) }
   }
@@ -449,7 +452,7 @@
       var ok = true
       for (var k = 0; k < n - 1 && ok; k++) {
         if (ws[i + k].b !== m.words[k]) ok = false
-        else if (!/^\s+$/.test(tt.src.slice(ws[i + k].to, ws[i + k + 1].from))) ok = false
+        else if (!SEP_RE.test(tt.src.slice(ws[i + k].to, ws[i + k + 1].from))) ok = false
       }
       if (ok && lastOk(m, ws[i + n - 1].b)) return true
     }
@@ -544,7 +547,7 @@
       var ok = true
       for (var k = 0; k < n - 1 && ok; k++) {
         if (ws[i + k].b !== m.words[k]) ok = false
-        else if (!/^\s+$/.test(tt.src.slice(ws[i + k].to, ws[i + k + 1].from))) ok = false
+        else if (!SEP_RE.test(tt.src.slice(ws[i + k].to, ws[i + k + 1].from))) ok = false
       }
       if (ok && lastOk(m, ws[i + n - 1].b)) out.push([ws[i].from, ws[i + n - 1].to])
     }
@@ -601,12 +604,15 @@
     var side = opts.side === 'trans' ? 'trans' : 'orig'
     var matcher = opts.substring ? null : termMatcher(q, side === 'orig' ? opts.origRules : opts.transRules, false)
     if (!opts.substring && !matcher) return []
-    var fq = fold(q), first = matcher ? matcher.words[0].slice(0, 2) : null, out = []
+    // a cheap test first: the first letters of the query's first word (apostrophes left out on both
+    // sides; one letter for a short word, which may soften: ip → ibi)
+    var fq = fold(q), w0 = matcher ? matcher.words[0] : '', first = matcher ? w0.slice(0, w0.length > 2 ? 2 : 1) : null, out = []
     groups.forEach(function (g) {
       var text = side === 'orig' ? g.orig : g.trans.join('\n\n')
       var key = '_f' + side
       var f = g[key] || (g[key] = fold(text))           // folded once per group, kept with it
-      if (f.indexOf(matcher ? first : fq) < 0) return    // cheap test first: the query's letters are not there
+      var fa = g[key + 'a'] || (g[key + 'a'] = f.replace(/['’]/g, ''))
+      if (matcher ? fa.indexOf(first) < 0 : f.indexOf(fq) < 0) return
       var hits
       if (matcher) {
         var tk = '_t' + side

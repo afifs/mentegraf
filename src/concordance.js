@@ -89,6 +89,7 @@ var Concordance = (function () {
     build()
     if (!box) return false
     box.style.display = ''
+    lastRoot = null
     place()
     if (query != null && String(query).trim()) $('ccQuery').value = String(query).trim().slice(0, 100)
     if (side === 'orig' || side === 'trans') $('ccSide').value = side
@@ -105,6 +106,8 @@ var Concordance = (function () {
     if (lastRoot && window.Translation && Translation.showOriginal) Translation.showOriginal(lastRoot)
   }
   function isOpen() { return !!(box && box.style.display !== 'none') }
+  // Out of the way without touching the panes (another project is opening).
+  function hide() { if (box) box.style.display = 'none'; seq++; lastRoot = null; last = null }
 
   function schedule(ms) { clearTimeout(timer); timer = setTimeout(run, ms) }
 
@@ -160,5 +163,5 @@ var Concordance = (function () {
   // a right click: "How did I translate it before?" (main.js)
   if (api().onConcordanceOpen) api().onConcordanceOpen(function (o) { if (o) open(o.word, o.side) })
 
-  return { open: open, close: close, isOpen: isOpen }
+  return { open: open, close: close, hide: hide, isOpen: isOpen }
 })()
