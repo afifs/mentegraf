@@ -82,7 +82,8 @@ var GlossaryPanel = (function () {
     var open = isOpen()
     var rows = terms.map(function (t, i) {
       var target = t.target ? esc(t.target) : '<span class="gempty">—</span>'
-      return '<div class="grow" data-i="' + i + '" title="' + esc(t.note || '') + '"><span class="gorig">' + esc(t.original) + '</span><span class="garrow">→</span><span class="gtarget">' + target + '</span></div>'
+      return '<div class="grow" data-i="' + i + '" title="' + esc(t.note || '') + '"><span class="gorig">' + esc(t.original) + '</span><span class="garrow">→</span><span class="gtarget">' + target + '</span>' +
+        '<button class="gfind" data-i="' + i + '" title="' + esc(L('glSearch')) + '">🔍</button></div>'
     }).join('')
     box.innerHTML =
       '<div class="ghead"><button class="gtoggle" id="gToggle">' + (open ? '▾' : '▸') + ' ' + esc(L('glTitle')) + ' (' + terms.length + ')</button>' +
@@ -94,6 +95,14 @@ var GlossaryPanel = (function () {
     $('gSuggest').addEventListener('click', suggest)
     box.querySelectorAll('.grow').forEach(function (row) {
       row.addEventListener('click', function () { openForm(terms[+row.getAttribute('data-i')]) })
+    })
+    // the term searched in the whole book (concordance.js)
+    box.querySelectorAll('.gfind').forEach(function (btn) {
+      btn.addEventListener('click', function (e) {
+        e.stopPropagation()
+        var t = terms[+btn.getAttribute('data-i')]
+        if (t && window.Concordance) Concordance.open(t.original, 'orig')
+      })
     })
   }
 

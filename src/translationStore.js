@@ -305,6 +305,58 @@ function glossarySuggestions(dir) {
   return { items }
 }
 
+// ───────── "how did I translate it before?" (part 4b) ─────────
+//
+// Every chapter of the book (original.json order) searched on one side; the paragraphs found with
+// their translations. opts: { side: 'orig'|'trans', substring, onlyTranslated (default true),
+// overrides (texts open in the editor), marks }. Returns { results: [{ path, title, id, state,
+// orig, trans, hits, line }], total, hidden, truncated, glossary: [{ original, target }] }.
+const SEARCH_LIMIT = 300
+const groupCache = new Map()      // dir + path → { sig, groups } (concordanceGroups)
+function translationSearch(dir, query, opts) {
+  opts = opts || {}
+  const q = String(query || '').trim().slice(0, 200)
+  const out = { results: [], total: 0, hidden: 0, truncated: false, glossary: [] }
+  if (q.length < 2) return out
+  const side = opts.side === 'trans' ? 'trans' : 'orig'
+  const overrides = opts.overrides && typeof opts.overrides === 'object' ? opts.overrides : {}
+  const marks = opts.marks && typeof opts.marks === 'object' ? opts.marks : {}
+  const saved = ProjectStore.translationMarks(dir) || {}
+  const langs = langsOf(dir)
+  const cOpts = { query: q, side, substring: !!opts.substring, origRules: Languages.termRules(langs.orig), transRules: Languages.termRules(langs.target) }
+  const hide = opts.onlyTranslated !== false
+  let info = null
+  try { info = JSON.parse(fs.readFileSync(path.join(dir, 'original', 'original.json'), 'utf8')) } catch (e) { info = null }
+  ;((info && info.chapters) || []).forEach(c => {
+    if (!c.file || c.gone) return
+    const rel = c.file
+    let orig = null, text = typeof overrides[rel] === 'string' ? overrides[rel] : null
+    try { orig = fs.readFileSync(path.join(dir, 'original', rel), 'utf8').replace(/\r\n/g, '\n') } catch (e) { return }
+    if (text == null) { try { text = fs.readFileSync(path.join(dir, rel), 'utf8') } catch (e) { text = '' } }
+    text = text.replace(/\r\n/g, '\n')
+    // the chapter's groups are made again only when its text, Original or marks changed
+    const m = marks[rel] || saved[rel] || {}
+    const sig = crypto.createHash('sha1').update(text).update('\0').update(orig).update('\0').update(JSON.stringify(m)).digest('hex')
+    const key = dir + '\0' + rel, hit = groupCache.get(key)
+    const groups = hit && hit.sig === sig ? hit.groups : T.concordanceGroups(text, orig, m)
+    groupCache.set(key, { sig, groups })
+    T.concordanceFind(groups, cOpts).forEach(g => {
+      if (hide && (g.state === 'untranslated' || g.state === 'omitted' || g.state === 'missing')) { out.hidden++; return }
+      out.total++
+      if (out.results.length >= SEARCH_LIMIT) { out.truncated = true; return }
+      out.results.push({ path: rel, title: c.title || rel, id: g.id, state: g.state, orig: g.orig, trans: g.trans, hits: g.hits,
+        line: g.from == null ? null : place(text, g.from, g.from).line })
+    })
+  })
+  // the glossary's word on the query
+  const fq = T.fold(q)
+  readGlossary(dir).terms.forEach(t => {
+    const hit = side === 'orig' ? T.fold(t.original) === fq : t.target.split(';').some(x => T.fold(x.trim()) === fq)
+    if (hit) out.glossary.push({ original: t.original, target: t.target })
+  })
+  return out
+}
+
 // ───────── re-importing the Original (part 3) ─────────
 
 // An Original text as it is compared: no metadata block, LF line ends (its ids, if any, kept).
@@ -455,4 +507,4 @@ function reimport(dir, opts) {
   return { summary }
 }
 
-module.exports = { fromProject, fromMarkdown, prepare, progress, reimport, readGlossary, writeGlossary, glossarySuggestions }
+module.exports = { fromProject, fromMarkdown, prepare, progress, reimport, readGlossary, writeGlossary, glossarySuggestions, translationSearch }

@@ -570,5 +570,21 @@
   "tdkLoading": "Asking TDK…",
   "tdkNone": "Not found in TDK.",
   "tdkError": "TDK could not be reached.",
-  "tdkTimeout": "TDK did not answer."
+  "tdkTimeout": "TDK did not answer.",
+  "ccTitle": "How did I translate it before?",
+  "ccInOrig": "In the Original",
+  "ccInTrans": "In the Translation",
+  "ccSubstring": "Also inside words",
+  "ccOnlyDone": "Translated only",
+  "ccCount": "%n paragraphs",
+  "ccHidden": "%n untranslated hidden",
+  "ccTruncated": "first 300 results",
+  "ccNone": "Not found.",
+  "ccGlossary": "In the glossary:",
+  "ccSame": "as is",
+  "ccStale": "Original changed",
+  "ccUntranslated": "untranslated",
+  "ccOmitted": "omitted",
+  "ctxConcordance": "How did I translate it before?",
+  "glSearch": "Search the book"
 }

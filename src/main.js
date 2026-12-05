@@ -507,6 +507,19 @@ ipcMain.handle('glossary-set', (event, terms) => {
   if (!isTranslationProject()) return { terms: [], error: 'not-translation' }
   try { return TranslationStore.writeGlossary(currentDir, Array.isArray(terms) ? terms : []) } catch (e) { return { terms: [], error: e.message } }
 })
+// "How did I translate it before?" (part 4b): the book searched on one side, with the texts open
+// in the editor and the marks the renderer holds.
+ipcMain.handle('translation-search', (event, query, opts) => {
+  if (!isTranslationProject()) return { results: [], error: 'not-translation' }
+  const o = opts && typeof opts === 'object' ? opts : {}
+  try {
+    return TranslationStore.translationSearch(currentDir, String(query || ''), {
+      side: o.side === 'trans' ? 'trans' : 'orig', substring: !!o.substring, onlyTranslated: o.onlyTranslated !== false,
+      overrides: o.overrides && typeof o.overrides === 'object' ? o.overrides : {},
+      marks: o.marks && typeof o.marks === 'object' ? o.marks : {}
+    })
+  } catch (e) { return { results: [], error: e.message } }
+})
 ipcMain.handle('glossary-suggest', () => {
   if (!isTranslationProject()) return { items: [], error: 'not-translation' }
   try { return TranslationStore.glossarySuggestions(currentDir) } catch (e) { return { items: [], error: e.message } }
@@ -1079,6 +1092,7 @@ function lookupItems(word, side, wc, spelling) {
   const sub = links.map(l => ({ label: l.label, click: () => { if (l.inApp) showTdk(wc, l.word); else require('electron').shell.openExternal(l.url) } }))
   if (wc) { if (sub.length) sub.push({ type: 'separator' }); sub.push({ label: uiText('ctxDictionariesEdit'), click: () => { if (!wc.isDestroyed()) wc.send('dictionaries-edit') } }) }
   if (sub.length) out.push({ label: uiText('ctxLookup'), submenu: sub })
+  if (wc) out.push({ label: uiText('ctxConcordance'), click: () => { if (!wc.isDestroyed()) wc.send('concordance-open', { word, side }) } })
   if (side === 'orig' && wc && !spelling) out.push({ label: uiText('ctxGlossaryAdd'), click: () => { if (!wc.isDestroyed()) wc.send('glossary-add', word) } })
   return out
 }

@@ -437,4 +437,23 @@ test('progress: number, footnote, citation and glossary hits of translated parag
   } finally { T.checks = keep }
 })
 
+test('translationSearch: chapters in order, unsaved text, hidden untranslated, the glossary line', () => {
+  const orig = original(), dir = path.join(tmp(), 'Book')
+  Store.writeFragments(orig, [{ path: 'manuscript/giris.md', text: '# Giriş\n\nEhven olan ilk.\n\nEhven olan ikinci.\n' }])
+  TS.fromProject(orig, dir, { targetLang: 'en' })
+  TS.writeGlossary(dir, [{ original: 'ehven', target: 'satisficing' }])
+  const rel = 'manuscript/giris.md'
+  const unsaved = read(dir, rel).replace('Ehven olan ilk.', 'The first satisficing one.')
+  const r = TS.translationSearch(dir, 'ehven', { overrides: { [rel]: unsaved } })
+  assert.deepStrictEqual(r.results.map(x => [x.path, x.title, x.state, x.trans]), [[rel, 'Giriş', 'done', ['The first satisficing one.']]])
+  assert.strictEqual(r.results[0].line, 3)
+  assert.deepStrictEqual([r.total, r.hidden, r.truncated], [1, 2, false])
+  assert.deepStrictEqual(r.glossary, [{ original: 'ehven', target: 'satisficing' }])
+  const all = TS.translationSearch(dir, 'ehven', { overrides: { [rel]: unsaved }, onlyTranslated: false })
+  assert.deepStrictEqual(all.results.map(x => [x.path, x.state]), [[rel, 'done'], [rel, 'untranslated'], ['manuscript/sezgi.md', 'untranslated']])
+  const t = TS.translationSearch(dir, 'satisficing', { side: 'trans', overrides: { [rel]: unsaved } })
+  assert.deepStrictEqual([t.results.length, t.glossary], [1, [{ original: 'ehven', target: 'satisficing' }]])
+  assert.deepStrictEqual(TS.translationSearch(dir, 'e', {}).results, [])
+})
+
 console.log(passed + ' passed' + (process.exitCode ? ', some FAILED' : ''))

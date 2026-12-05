@@ -570,5 +570,21 @@
   "tdkLoading": "TDK'ya soruluyor…",
   "tdkNone": "TDK'da bulunamadı.",
   "tdkError": "TDK'ya ulaşılamadı.",
-  "tdkTimeout": "TDK yanıt vermedi."
+  "tdkTimeout": "TDK yanıt vermedi.",
+  "ccTitle": "Daha önce nasıl çevirmiştim?",
+  "ccInOrig": "Orijinal'de",
+  "ccInTrans": "Çeviri'de",
+  "ccSubstring": "Sözcük içinde de ara",
+  "ccOnlyDone": "Yalnız çevrilmiş",
+  "ccCount": "%n paragraf",
+  "ccHidden": "%n çevrilmemiş gizli",
+  "ccTruncated": "ilk 300 sonuç",
+  "ccNone": "Bulunamadı.",
+  "ccGlossary": "Sözlükte:",
+  "ccSame": "olduğu gibi",
+  "ccStale": "Orijinal değişti",
+  "ccUntranslated": "çevrilmemiş",
+  "ccOmitted": "atlandı",
+  "ctxConcordance": "Daha önce nasıl çevirmiştim?",
+  "glSearch": "Kitapta ara"
 }

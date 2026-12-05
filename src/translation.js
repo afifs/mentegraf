@@ -304,6 +304,24 @@ var Translation = (function () {
     // only the translation items of the work queue: the other checks keep their own schedule
     if (window.Audit && Audit.refreshTrans) Audit.refreshTrans()
   }
+  // What the main process needs to search the book as it stands: the unsaved texts and the marks.
+  function searchContext() {
+    var overrides = {}, marks = {}
+    Writer.dirtyFragments().forEach(function (f) { overrides[f.path] = f.text })
+    if (window.cy) cy.nodes().forEach(function (n) { var p = n.data('fragment'); if (p) marks[p] = marksOf(p) })
+    return { overrides: overrides, marks: marks }
+  }
+  // Open a chapter's Translation at a line, its Original paired at `root` (concordance.js).
+  async function openAt(path, line, root) {
+    if (!on || !window.cy) return false
+    var n = cy.nodes().filter(function (x) { return x.data('fragment') === path })[0]
+    if (!n) return false
+    if (typeof selNode === 'function') selNode(n)
+    await Writer.openForNode(n, { focus: true })
+    if (line) Writer.reveal(line, 0, 0)
+    if (root) { pairRoot = root; refreshPanes(); reveal(Writer.viewFor(originalPath(path)), root) }
+    return true
+  }
   // Show the Original paragraph of `root` (a missing one, from the work queue), ready to bring back.
   function showOriginal(root) {
     if (!on || !root) return
@@ -479,5 +497,6 @@ var Translation = (function () {
 
   return { apply: apply, active: active, info: function () { return info }, originalPath: originalPath,
     toggleSame: toggleSame, omit: omit, restore: restore, updated: updated, marksOf: marksOf, marksChanged: marksChanged, showOriginal: showOriginal,
-    percentFor: percentFor, totalLabel: totalLabel, progress: function () { return progressAll }, refreshProgress: scheduleProgress }
+    percentFor: percentFor, totalLabel: totalLabel, progress: function () { return progressAll }, refreshProgress: scheduleProgress,
+    searchContext: searchContext, openAt: openAt }
 })()

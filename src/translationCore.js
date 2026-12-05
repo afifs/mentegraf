@@ -529,6 +529,97 @@
     return out
   }
 
+  // ───────── part 4b: "how did I translate it before?" ─────────
+
+  // A paragraph's words as shown and searched: no ids, mark wrappers, footnote labels, citation
+  // keys or addresses; spaces made single.
+  function plainShown(text) {
+    CITE_RE.lastIndex = 0
+    return checkable(text).replace(FOOTNOTE_REF, ' ').replace(CITE_RE, ' ').replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n').trim()
+  }
+  // Where `m` (termMatcher) occurs in the read text tt: [[from, to]].
+  function termRanges(tt, m) {
+    var n = m.words.length, ws = tt.words, out = []
+    for (var i = 0; i + n <= ws.length; i++) {
+      var ok = true
+      for (var k = 0; k < n - 1 && ok; k++) {
+        if (ws[i + k].b !== m.words[k]) ok = false
+        else if (!/^\s+$/.test(tt.src.slice(ws[i + k].to, ws[i + k + 1].from))) ok = false
+      }
+      if (ok && lastOk(m, ws[i + n - 1].b)) out.push([ws[i].from, ws[i + n - 1].to])
+    }
+    return out
+  }
+  function substringRanges(text, q) {
+    var f = fold(text), fq = fold(q), out = [], at = fq ? f.indexOf(fq) : -1
+    while (at >= 0) { out.push([at, at + fq.length]); at = f.indexOf(fq, at + fq.length) }
+    return out
+  }
+
+  // The groups of a chapter where `opts.query` occurs, on the Original side or the Translation's:
+  // [{ id, state, orig, trans: [], hits: [[from, to]], from, to }] in the Original's order. A group
+  // is an Original paragraph with every Translation block of its root (a merged block: all its
+  // roots, under the first). state: done, same, stale, untranslated, omitted, missing. orig and
+  // trans are the shown words (plainShown); hits are places in orig, or in trans joined with a
+  // blank line. from/to: the group's Translation blocks (null when it has none).
+  // opts: { query, side: 'orig'|'trans', substring, origRules, transRules }.
+  // A chapter's groups made ready for searching (kept by translationStore while the texts stay
+  // the same): [{ id, state, orig, trans, from, to }] in the Original's order.
+  function concordanceGroups(trans, orig, marks) {
+    marks = marks || {}
+    var same = new Set(marks.same || []), omit = new Set(marks.omit || []), stale = marks.stale && typeof marks.stale === 'object' ? marks.stale : {}
+    var tb = blocks(trans), ob = blocks(orig), byRoot = {}, origOf = {}, order = [], done = new Set(), out = []
+    tb.forEach(function (b) { b.ids.forEach(function (id) { var r = rootOf(id); (byRoot[r] = byRoot[r] || []).indexOf(b) < 0 && byRoot[r].push(b) }) })
+    ob.forEach(function (o) { if (o.ids.length) { var r = rootOf(o.ids[0]); origOf[r] = o; order.push(r) } })
+    order.forEach(function (root) {
+      if (done.has(root)) return
+      var roots = [], blocksIn = []
+      var addRoot = function (r) { if (roots.indexOf(r) < 0 && origOf[r]) { roots.push(r); (byRoot[r] || []).forEach(function (b) { if (blocksIn.indexOf(b) < 0) { blocksIn.push(b); b.ids.forEach(function (id) { addRoot(rootOf(id)) }) } }) } }
+      addRoot(root)
+      roots.forEach(function (r) { done.add(r) })
+      blocksIn.sort(function (a, b) { return a.from - b.from })
+      var otext = plainShown(roots.map(function (r) { return bodyOf(origOf[r].text) }).join('\n\n'))
+      var ttexts = blocksIn.map(function (b) { return plainShown(bodyOf(b.text)) }).filter(Boolean)
+      var state, mine = byRoot[root] || []
+      if (!blocksIn.length || !ttexts.length) state = omit.has(root) && !mine.length ? 'omitted' : 'missing'
+      else if (roots.some(function (r) { return r in stale })) state = 'stale'
+      else if (roots.some(function (r) { return same.has(r) })) state = 'same'
+      else if (roots.length === 1 && mine.length === 1 && mine[0].ids.length === 1 && mine[0].ids[0] === root && norm(plain(bodyOf(mine[0].text))) === norm(bodyOf(origOf[root].text))) state = 'untranslated'
+      else state = 'done'
+      out.push({ id: root, state: state, orig: otext, trans: ttexts,
+        from: blocksIn.length ? blocksIn[0].from : null, to: blocksIn.length ? blocksIn[blocksIn.length - 1].to : null })
+    })
+    return out
+  }
+
+  // The groups (concordanceGroups) where `opts.query` occurs: each with hits: [[from, to]] in orig,
+  // or in trans joined with a blank line. opts: { query, side: 'orig'|'trans', substring, origRules, transRules }.
+  function concordanceFind(groups, opts) {
+    opts = opts || {}
+    var q = String(opts.query || '').trim()
+    if (q.length < 2) return []
+    var side = opts.side === 'trans' ? 'trans' : 'orig'
+    var matcher = opts.substring ? null : termMatcher(q, side === 'orig' ? opts.origRules : opts.transRules, false)
+    if (!opts.substring && !matcher) return []
+    var fq = fold(q), first = matcher ? matcher.words[0].slice(0, 2) : null, out = []
+    groups.forEach(function (g) {
+      var text = side === 'orig' ? g.orig : g.trans.join('\n\n')
+      var key = '_f' + side
+      var f = g[key] || (g[key] = fold(text))           // folded once per group, kept with it
+      if (f.indexOf(matcher ? first : fq) < 0) return    // cheap test first: the query's letters are not there
+      var hits
+      if (matcher) {
+        var tk = '_t' + side
+        hits = termRanges(g[tk] || (g[tk] = termText(text)), matcher)
+      } else hits = substringRanges(text, q)
+      if (hits.length) out.push({ id: g.id, state: g.state, orig: g.orig, trans: g.trans, hits: hits, from: g.from, to: g.to })
+    })
+    return out
+  }
+
+  // concordanceGroups + concordanceFind in one step.
+  function concordance(trans, orig, marks, opts) { return concordanceFind(concordanceGroups(trans, orig, marks), opts) }
+
   // ───────── part 3: re-importing the Original ─────────
 
   // Older projects read a heading and the paragraph right under it (no blank line between) as one
@@ -704,7 +795,7 @@
   }
 
   return {
-    checks: checks, checkable: checkable, numbersOf: numbersOf, footnotesOf: footnotesOf, citationsOf: citationsOf, fold: fold, termFound: termFound,
+    concordance: concordance, concordanceGroups: concordanceGroups, concordanceFind: concordanceFind, checks: checks, checkable: checkable, numbersOf: numbersOf, footnotesOf: footnotesOf, citationsOf: citationsOf, fold: fold, termFound: termFound,
     align: align, dropStrayIds: dropStrayIds, pairBareBlocks: pairBareBlocks, applyChanges: applyChanges, similarity: similarity, plain: plain,
     progress: progress, omitBlocks: omitBlocks, restoreBlock: restoreBlock,
     untranslatedRanges: untranslatedRanges, maskUntranslated: maskUntranslated,

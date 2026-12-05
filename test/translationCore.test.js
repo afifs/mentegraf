@@ -456,4 +456,45 @@ test('termFound: English regular inflections; Turkish copula after a voiceless c
   assert.strictEqual(T.termFound('tahmin hatalı', 'tahmin hatası', tr), false)
 })
 
+const CC = (query, side, substring) => ({ query, side: side || 'orig', substring: !!substring, origRules: require('../src/languages').termRules('tr'), transRules: require('../src/languages').termRules('en') })
+test('concordance: term matching on the Original side; groups; states', () => {
+  const orig = 'Değerleri ölçtük. ^aaaa01\n\nBir değerlendirme. ^bbbb02\n\nDeğer yok. ^cccc03\n\nDeğer var. ^dddd04\n\nDeğeri bilinmez. ^eeee05\n'
+  const tr = 'We measured the values, ^aaaa01\n\nand more. ^aaaa01-2\n\nBir değerlendirme. ^bbbb02\n\nDeğer var. ^dddd04\n\nIts value is unknown. ^eeee05\n'
+  const r = T.concordance(tr, orig, { omit: ['cccc03'], same: ['dddd04'] }, CC('değer'))
+  assert.deepStrictEqual(r.map(x => [x.id, x.state]), [['aaaa01', 'done'], ['cccc03', 'omitted'], ['dddd04', 'same'], ['eeee05', 'done']])
+  assert.deepStrictEqual(r[0].trans, ['We measured the values,', 'and more.'])
+  assert.strictEqual(r[0].orig.slice(r[0].hits[0][0], r[0].hits[0][1]), 'Değerleri')
+  assert.deepStrictEqual(r[1].trans, [])
+  assert.strictEqual(tr.slice(r[0].from, r[0].to), 'We measured the values, ^aaaa01\n\nand more. ^aaaa01-2')
+  assert.strictEqual(r[1].from, null)
+  const u = T.concordance(tr, orig, {}, CC('değerlendirme'))
+  assert.deepStrictEqual(u.map(x => [x.id, x.state]), [['bbbb02', 'untranslated']])
+})
+
+test('concordance: substring; the Translation side; ids, marks and labels not searched', () => {
+  const orig = 'Bir değerlendirme.[^n1] ^bbbb02\n\nTahmin hatası. ^cccc03\n'
+  const tr = 'An assessment.[^n1] ^bbbb02\n\nPrediction errors [@doe2020]. ^cccc03\n'
+  assert.deepStrictEqual(T.concordance(tr, orig, {}, CC('değer', 'orig', true)).map(x => x.id), ['bbbb02'])
+  const t = T.concordance(tr, orig, {}, CC('prediction error', 'trans'))
+  assert.deepStrictEqual(t.map(x => x.id), ['cccc03'])
+  assert.strictEqual(t[0].trans.join('\n\n').slice(t[0].hits[0][0], t[0].hits[0][1]), 'Prediction errors')
+  assert.deepStrictEqual(T.concordance(tr, orig, {}, CC('bbbb02', 'orig', true)), [])
+  assert.deepStrictEqual(T.concordance(tr, orig, {}, CC('n1', 'trans', true)), [])
+  assert.deepStrictEqual(T.concordance(tr, orig, {}, CC('doe2020', 'trans', true)), [])
+  assert.deepStrictEqual(T.concordance('[Bir orig.]{.orig} ^aaaa01\n', 'Bir orig. ^aaaa01\n', {}, CC('orig', 'trans', true)).map(x => x.trans), [['Bir orig.']])
+})
+
+test('concordance: 700 paragraphs made ready once, then searched quickly', () => {
+  const para = i => 'Sıçrama ' + i + ' zihin modeli çerçevesinde bir örüntü ve bilinç, tahmin hatasının etkisi; kitabı okudukça anlatı değişir.'
+  const orig = Array.from({ length: 700 }, (_, i) => para(i) + ' ^p' + String(i).padStart(5, '0')).join('\n\n') + '\n'
+  const tr = Array.from({ length: 700 }, (_, i) => 'Leap ' + i + ' within the mind model frame. ^p' + String(i).padStart(5, '0')).join('\n\n') + '\n'
+  const groups = T.concordanceGroups(tr, orig, {})
+  T.concordanceFind(groups, CC('tahmin hatası'))
+  const t0 = Date.now()
+  const a = T.concordanceFind(groups, CC('tahmin hatası')), b = T.concordanceFind(groups, CC('zebra')), c = T.concordanceFind(groups, CC('mind', 'trans'))
+  const ms = Date.now() - t0
+  assert.deepStrictEqual([a.length, b.length, c.length], [700, 0, 700])
+  assert.ok(ms < 150, ms + ' ms')
+})
+
 console.log(passed + ' passed')
