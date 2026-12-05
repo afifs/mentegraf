@@ -466,6 +466,8 @@
       var k = w.slice(0, len)
       // another headword (but not one with a circumflex: zihnî is written apart from zihni)
       var e = r.words.get ? r.words.get(k) : (r.words.has(k) ? k : null)
+      // a headword that is the dropped form plus one vowel (aklı, akli for akıl) is that word inflected
+      if (k.length === drop.length + 1 && /[iu]$/.test(k)) continue
       if (k !== last && e && !/[âîû]/.test(e) && ok(w.slice(len))) return false
     }
     return true

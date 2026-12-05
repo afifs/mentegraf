@@ -12,8 +12,12 @@
   'use strict'
 
   // folded headword → the headword as TDK writes it
+  // (m.exact: the same, keyed by the headword with only its circumflex taken off, so kapış and
+  // kapis, kaş and kas stay apart when the text is written with Turkish letters)
+  function plain(w) { return w.replace(/â/g, 'a').replace(/î/g, 'i').replace(/û/g, 'u') }
   function index(list) {
-    var m = new Map()
+    var m = new Map(), ex = new Map()
+    m.exact = ex
     ;(Array.isArray(list) ? list : []).forEach(function (x) {
       var w = typeof x === 'string' ? x : (x && typeof x.madde === 'string' ? x.madde : '')
       w = w.trim()
@@ -21,6 +25,8 @@
       var k = T.fold(w), e = w.toLocaleLowerCase('tr'), had = m.get(k)
       // folded alike (hala / hâlâ, zihni / zihnî): the plain form is kept
       if (!had || (/[âîû]/.test(had) && !/[âîû]/.test(e))) m.set(k, e)
+      var pk = plain(e), hadE = ex.get(pk)
+      if (!hadE || (/[âîû]/.test(hadE) && !/[âîû]/.test(e))) ex.set(pk, e)
     })
     return m
   }
@@ -37,19 +43,64 @@
     if (!words || !words.size) return word
     rules = rules || {}
     var f = T.fold(word).replace(/['’]/g, ''), cap = /^\p{Lu}/u.test(word), circ = /[âîû]/i.test(word)
+    // the word as written (lower case, no circumflex): when it has Turkish letters and the list
+    // keeps exact forms, a headword must match it letter for letter (kapısı is not kapış + ı)
+    var raw = plain(word.toLocaleLowerCase('tr').replace(/['’]/g, ''))
+    var exact = words.exact && raw.length === f.length && /[çğıöşü]/.test(raw) ? words.exact : null
     var get = function (k) { return words.get ? words.get(k) : (words.has(k) ? k : null) }
     // a headword with a circumflex (zihnî) only for a word written with one
-    var hit = function (k) { var e = get(k); return e && (circ || !/[âîû]/.test(e)) ? (cap ? upFirst(e) : e) : null }
+    var hit = function (k, rk) {
+      var e = exact ? exact.get(rk) : get(k)
+      return e && (circ || !/[âîû]/.test(e)) ? (cap ? upFirst(e) : e) : null
+    }
+    // the same change on the folded and the written form
+    var both = function (k, rk) { return [k, rk] }
+    var dropSet = Array.isArray(rules.dropping) ? new Set(rules.dropping.map(T.fold)) : null
+    // softened end given back: kitab → kitap (folded: b/d/g; written: also ğ → k)
+    var SOFT_WRITTEN = { b: 'p', d: 't', g: 'k', ğ: 'k', c: 'ç' }
+    var softBack = function (k, rk) {
+      var rb = SOFT_WRITTEN[rk.slice(-1)], b = SOFT_BACK[k.slice(-1)] || (k.slice(-1) === 'c' ? 'c' : null)
+      if (!b || (exact && !rb)) return null
+      return both(k.slice(0, -1) + b, rk.slice(0, -1) + (rb || b))
+    }
+    // dropped vowel put back: akl → akıl (the vowel as harmony wants it for the written form)
+    var NARROW = { a: 'ı', ı: 'ı', e: 'i', i: 'i', o: 'u', u: 'u', ö: 'ü', ü: 'ü' }
+    var withVowel = function (k, rk, v) {
+      var rv = v
+      if (exact) {
+        var last = (rk.slice(0, -1).match(/[aeıioöuü]/g) || []).pop() || 'e'
+        rv = v === 'a' || v === 'e' ? (/[aıou]/.test(last) ? 'a' : 'e') : NARROW[last]
+      }
+      return both(k.slice(0, -1) + v + k.slice(-1), rk.slice(0, -1) + rv + rk.slice(-1))
+    }
+    // A headword that is itself a noun plus ı/i/u/ü by an alternation (aklı = akıl + ı, kitabi =
+    // kitap + ı): the noun is meant, since the inflected form is what a text mostly holds.
+    var under = function (p, rp) {
+      if (p.length < 4 || !/[^aeiou][iu]$/.test(p)) return null
+      var q = p.slice(0, -1), rq = rp.slice(0, -1), c, e
+      if ((c = softBack(q, rq)) && (e = hit(c[0], c[1]))) return e
+      if (dropSet && /[^aeiou][^aeiou]$/.test(q)) {
+        for (var v of ['i', 'u']) {
+          c = withVowel(q, rq, v)
+          if (dropSet.has(c[0]) && (e = hit(c[0], c[1]))) return e
+        }
+      }
+      return null
+    }
     for (var len = f.length; len >= 2; len--) {
-      var p = f.slice(0, len), rest = f.slice(len)
+      var p = f.slice(0, len), rp = raw.slice(0, len), rest = f.slice(len), c
       if (!restOk(rest, rules)) continue
-      var e = hit(p)
-      if (e) return e
-      var back = SOFT_BACK[p.slice(-1)]
-      if (back && (e = hit(p.slice(0, -1) + back))) return e
-      // a dropped vowel: zihn + i → zihin, akl + ın → akıl, oğl + u → oğul
+      var e = hit(p, rp)
+      if (e) return (/[âîû]/.test(e) ? null : under(p, rp)) || e
+      if ((c = softBack(p, rp)) && (e = hit(c[0], c[1]))) return e
+      // a dropped vowel: zihn + i → zihin, akl + ın → akıl, oğl + u → oğul, kayd + a → kayıt
       if (/^[aeiou]/.test(rest) && /[^aeiou][^aeiou]$/.test(p)) {
-        for (var v of ['i', 'u', 'a', 'e']) { if ((e = hit(p.slice(0, -1) + v + p.slice(-1)))) return e }
+        for (var v of ['i', 'u', 'a', 'e']) {
+          c = withVowel(p, rp, v)
+          if ((e = hit(c[0], c[1]))) return e
+          var s2 = softBack(c[0], c[1])
+          if (s2 && dropSet && dropSet.has(s2[0]) && (e = hit(s2[0], s2[1]))) return e
+        }
       }
     }
     return word

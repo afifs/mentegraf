@@ -69,4 +69,26 @@ test('review: circumflexed headwords, nouns that never drop a vowel, a Set for a
   assert.strictEqual(W.lemma('aaa', new Set(['aaa']), tr), 'aaa')
 })
 
+test('real-list cases: a headword that is the noun plus ı/i (aklı, kitabi) does not hide the noun', () => {
+  const list = W.index(['akıl', 'aklı', 'akli', 'kitap', 'kitabi', 'asıl', 'asla', 'damgalanma'])
+  const rules = Object.assign({}, tr, { words: list })
+  assert.strictEqual(W.lemma('aklıma', list, tr), 'akıl')
+  assert.strictEqual(W.lemma('kitabı', list, tr), 'kitap')
+  assert.strictEqual(W.lemma('damgalanmayı', list, tr), 'damgalanma')
+  assert.strictEqual(T.termFound('aklın', 'akıl', rules), true)
+  assert.strictEqual(T.termFound('asla', 'asıl', rules), false)
+})
+
+test('real-list cases: Turkish letters keep headwords apart (kapış/kapı, kaş/kas); ç, ğ and a dropped vowel with softening', () => {
+  const list = W.index(['kapı', 'kapış', 'kas', 'kaş', 'ağaç', 'çocuk', 'kayıt', 'kay', 'renk'])
+  const rules = Object.assign({}, tr, { words: list })
+  assert.strictEqual(W.lemma('kapısı', list, rules), 'kapı')
+  assert.strictEqual(W.lemma('kaşını', list, rules), 'kaş')
+  assert.strictEqual(W.lemma('kasını', list, rules), 'kas')
+  assert.strictEqual(W.lemma('ağacın', list, rules), 'ağaç')
+  assert.strictEqual(W.lemma('çocuğun', list, rules), 'çocuk')
+  assert.strictEqual(W.lemma('kayda', list, rules), 'kayıt')
+  assert.strictEqual(W.lemma('rengi', list, rules), 'renk')
+})
+
 console.log(passed + ' passed' + (process.exitCode ? ', some FAILED' : ''))
