@@ -193,6 +193,12 @@ is normalized per project, so any weight range renders sensibly.
 - [ ] Presentation mode
 - [ ] Node image attachments
 
+## Privacy, security and code signing
+
+- [Privacy](PRIVACY.md): no account, no telemetry; every connection Mentegraf makes is listed.
+- [Security policy](SECURITY.md): how to report a vulnerability.
+- [Code signing policy](CODE_SIGNING_POLICY.md): how the Windows releases are built and (once approved) signed.
+
 ## License
 
 GPL-3.0-or-later © 2026 Afif Say — www.afifsay.org (see LICENSE). Versions up to 3.0.0 were published under the MIT licence.
