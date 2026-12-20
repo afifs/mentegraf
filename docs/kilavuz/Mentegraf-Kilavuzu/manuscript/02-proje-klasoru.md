@@ -46,3 +46,12 @@ Kaydedilmemiş değişiklik varken programı kapatmaya çalışırsanız Mentegr
 ## Ayarlar
 
 ⚙ düğmesi ayarları açar. Burada düğüm türlerini (renk, ad, simge), bağlantı türlerini ve dışa aktarma ayarlarını (atıf stili, Word şablonu, belge dili) düzenlersiniz. Bu ayarlar projeye kaydedilir; her kitap kendi türlerini ve stilini taşır.
+
+## Güncellemeler
+
+Mentegraf açılışta ve açık kaldığı sürece günde bir kez yeni bir sürüm çıkıp çıkmadığına bakar. Bunun için yalnızca GitHub'a son sürümü sorar; sizinle ya da projenizle ilgili hiçbir bilgi gönderilmez. Yeni sürüm varsa sağ altta küçük bir bildirim çıkar: sürüm numarası, sürüm notlarının başlıkları ve üç düğme. **İndir** sürüm sayfasını tarayıcıda açar, **Sonra** bir sonraki denetimde yeniden hatırlatır, **Bu sürümü atla** o sürüm için bir daha sormaz.
+
+**Görünüm → Güncellemeleri denetle** istediğiniz an bakar ve sonucu her durumda söyler. **Görünüm → Güncellemeleri otomatik denetle** kutusunun işaretini kaldırırsanız Mentegraf kendiliğinden bakmaz. İnternet yoksa otomatik denetim sessizce atlanır.
+
+Mentegraf açık kaynaklıdır ve GNU GPL 3 (ya da sonraki bir sürümü) ile dağıtılır.
+

@@ -586,5 +586,11 @@
   "ccUntranslated": "untranslated",
   "ccOmitted": "omitted",
   "ctxConcordance": "How did I translate it before?",
-  "glSearch": "Search the book"
+  "glSearch": "Search the book",
+  "updNew": "Mentegraf %v is out",
+  "updDownload": "Download",
+  "updLater": "Later",
+  "updSkip": "Skip this version",
+  "updCurrent": "Mentegraf is up to date",
+  "updFailed": "Could not check for updates"
 }

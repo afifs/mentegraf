@@ -31,6 +31,7 @@ const MENU_LABELS = {
   tr: {
     file: 'Dosya', newProject: 'Yeni Proje', open: 'Aç...', save: 'Kaydet',
     saveAs: 'Farklı Kaydet...', autoSave: 'Otomatik kaydet', quit: 'Çıkış',
+    checkUpdates: 'Güncellemeleri denetle', autoUpdates: 'Güncellemeleri otomatik denetle',
     edit: 'Düzenle', addNode: 'Düğüm Ekle', linkMode: 'Bağlantı Modu',
     deleteSelected: 'Seçili Sil', undo: 'Geri Al', redo: 'Yinele',
     view: 'Görünüm', relayout: 'Yeniden Düzenle', fitAll: 'Tümüne Sığdır',
@@ -71,6 +72,7 @@ const MENU_LABELS = {
   en: {
     file: 'File', newProject: 'New Project', open: 'Open...', save: 'Save',
     saveAs: 'Save As...', autoSave: 'Auto-save', quit: 'Quit',
+    checkUpdates: 'Check for updates', autoUpdates: 'Check for updates automatically',
     edit: 'Edit', addNode: 'Add Node', linkMode: 'Link Mode',
     deleteSelected: 'Delete Selected', undo: 'Undo', redo: 'Redo',
     view: 'View', relayout: 'Relayout', fitAll: 'Fit All',
@@ -842,6 +844,7 @@ ipcMain.on('close-window', () => { forceClose = true; if (mainWindow) mainWindow
 // (double-click on project.mentegraf), else offer an untitled recovery.
 ipcMain.once('renderer-ready', () => {
   sendProjectBase(true)
+  scheduleUpdateChecks()
   const arg = process.argv.slice(1).find(a => /\.(mentegraf|json)$/i.test(a) && fs.existsSync(a))
   if (arg) return openPath(path.resolve(arg))
   const recovered = offerRecovery(untitledRecoveryPath(), 0)
@@ -894,6 +897,8 @@ function buildMenu() {
         { type: 'separator' },
         { label: L.devTools, accelerator: 'F12', click: () => mainWindow.webContents.toggleDevTools() },
         { type: 'separator' },
+        { label: L.checkUpdates, click: () => { void checkForUpdate(true) } },
+        { label: L.autoUpdates, type: 'checkbox', checked: readUpdateState().auto, click: (item) => { writeUpdateState({ auto: !!item.checked }); buildMenu() } },
         { label: currentLang === 'tr' ? 'Hakkında' : 'About', click: openAbout }
       ]
     }
@@ -1235,6 +1240,53 @@ function openAbout() {
     query: { lang: currentLang, v: app.getVersion() }
   })
 }
+
+// ───────── update check ─────────
+// At start (a few seconds after the window is ready) and once a day while Mentegraf stays open, ask
+// GitHub for the latest release; nothing about the user or the project is sent. A failed automatic
+// check stays silent; one asked from the menu always answers. userData/update.json keeps
+// { auto, skipped }. Opening the release page is the only "download": no automatic install.
+const UpdateCheck = require('./updateCheck')
+const UPDATE_URL = 'https://api.github.com/repos/afifs/mentegraf/releases/latest'
+const RELEASES_PREFIX = 'https://github.com/afifs/mentegraf/'
+function updateFile() { return path.join(app.getPath('userData'), 'update.json') }
+function readUpdateState() {
+  let s = null
+  try { s = JSON.parse(fs.readFileSync(updateFile(), 'utf8')) } catch (e) { /* none yet: defaults */ }
+  return { auto: !(s && s.auto === false), skipped: s && typeof s.skipped === 'string' ? s.skipped : null }
+}
+function writeUpdateState(change) {
+  const s = Object.assign(readUpdateState(), change)
+  try { fs.mkdirSync(path.dirname(updateFile()), { recursive: true }); fs.writeFileSync(updateFile(), JSON.stringify(s) + '\n') } catch (e) { /* not kept: asks again next time */ }
+}
+let updateChecking = false, updateAskedWhileChecking = false, updateTimer = null
+async function checkForUpdate(manual) {
+  if (updateChecking) { if (manual) updateAskedWhileChecking = true; return }
+  updateChecking = true
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 10000)
+  let release = null
+  try {
+    const res = await require('electron').net.fetch(UPDATE_URL, {
+      signal: ctl.signal,
+      headers: { 'User-Agent': 'Mentegraf/' + app.getVersion(), Accept: 'application/vnd.github+json' }
+    })
+    if (res.ok) release = UpdateCheck.parseRelease(JSON.parse(await res.text()))
+  } catch (e) { release = null } finally { clearTimeout(timer); updateChecking = false }
+  if (updateAskedWhileChecking) { manual = true; updateAskedWhileChecking = false }
+  if (!release) { if (manual) send('update-result', 'failed'); return }
+  const what = UpdateCheck.decide(release, app.getVersion(), readUpdateState().skipped, manual)
+  if (what === 'new') send('update-available', release)
+  else if (manual) send('update-result', 'current')
+}
+function scheduleUpdateChecks() {
+  const auto = () => { if (readUpdateState().auto) void checkForUpdate(false) }
+  setTimeout(auto, 5000)
+  if (!updateTimer) updateTimer = setInterval(auto, 24 * 3600 * 1000)
+}
+ipcMain.on('update-open', (event, url) => {
+  if (typeof url === 'string' && url.startsWith(RELEASES_PREFIX)) void require('electron').shell.openExternal(url)
+})
+ipcMain.on('update-skip', (event, version) => { if (typeof version === 'string') writeUpdateState({ skipped: version }) })
 
 // ═══ ZOTERO LOCAL API PROXY ═══
 const { shell } = require('electron')

@@ -561,3 +561,12 @@ body.translation #wToolbar .tr-cmd{display:inline-block}
 .ccstate{font-size:10.5px;color:var(--dim);border:1px solid var(--border);border-radius:4px;padding:0 4px;margin-right:4px}
 .gfind{margin-left:auto;background:0;border:0;cursor:pointer;font-size:11px;opacity:.45;padding:0 2px}
 .grow:hover .gfind{opacity:1}
+
+/* update notice (updateNotice.js), bottom right */
+.update-notice{position:fixed;right:18px;bottom:18px;z-index:200;width:320px;background:var(--bg2);color:var(--text);border:1px solid var(--border);border-radius:10px;box-shadow:0 6px 24px var(--shadow);padding:14px 16px 12px}
+.update-title{font-weight:600;font-size:14px;color:var(--bright);padding-right:22px}
+.update-notes{font-size:12px;color:var(--dim);margin-top:6px;line-height:1.4}
+.update-acts{display:flex;gap:6px;margin-top:12px;flex-wrap:wrap}
+.update-acts .bt{padding:5px 11px;font-size:12px}
+.update-x{position:absolute;top:8px;right:10px;background:0;border:0;color:var(--dim);cursor:pointer;font-size:13px}
+.update-x:hover{color:var(--text)}

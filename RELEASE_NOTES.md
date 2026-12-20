@@ -1,3 +1,22 @@
+# Mentegraf v3.1.0 — Release Notes
+
+## Update check
+
+- At start and once a day while it stays open, Mentegraf asks GitHub for the latest release. Nothing about you or your project is sent. A new version shows a small notice at the bottom right with the headings of its release notes: **Download** opens the release page, **Later** reminds you at the next check, **Skip this version** stops asking about it.
+- **View → Check for updates** checks at once and always answers; **View → Check for updates automatically** turns the automatic check off. Without a network the automatic check stays silent.
+
+## Licence
+
+- Mentegraf is now distributed under the **GNU GPL 3.0 or later**. Versions up to 3.0.0 were published under the MIT licence.
+
+## Builds
+
+- Releases now come with Linux (AppImage, deb) and macOS (dmg) builds besides Windows. The macOS build is not signed yet: macOS may say it cannot be opened; right-click the app and choose Open, or run `xattr -dr com.apple.quarantine /Applications/Mentegraf.app`.
+
+## Manual
+
+- Screenshots for the Translation chapter; an Updates section in the chapter on the project folder.
+
 # Mentegraf v3.0.0 — Release Notes
 
 ## Translation projects

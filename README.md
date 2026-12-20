@@ -195,7 +195,7 @@ is normalized per project, so any weight range renders sensibly.
 
 ## License
 
-MIT © 2026 Afif Say — www.afifsay.org
+GPL-3.0-or-later © 2026 Afif Say — www.afifsay.org (see LICENSE). Versions up to 3.0.0 were published under the MIT licence.
 
 ## About Author
 Information about the author along with his essays, information on his books are available at [www.afifsay.org](https://www.afifsay.org).

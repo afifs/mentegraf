@@ -586,5 +586,11 @@
   "ccUntranslated": "çevrilmemiş",
   "ccOmitted": "atlandı",
   "ctxConcordance": "Daha önce nasıl çevirmiştim?",
-  "glSearch": "Kitapta ara"
+  "glSearch": "Kitapta ara",
+  "updNew": "Mentegraf %v çıktı",
+  "updDownload": "İndir",
+  "updLater": "Sonra",
+  "updSkip": "Bu sürümü atla",
+  "updCurrent": "Mentegraf güncel",
+  "updFailed": "Güncelleme denetlenemedi"
 }
