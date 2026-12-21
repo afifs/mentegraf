@@ -83,7 +83,9 @@
       "applicationId": "Mentegraf",
       "displayName": "Mentegraf",
       "backgroundColor": "transparent",
-      "languages": ["tr-TR", "en-US"]
+      "languages": ["tr-TR", "en-US"],
+      "minVersion": "10.0.17763.0",
+      "maxVersionTested": "10.0.22631.0"
     },
     "nsis": {
       "oneClick": false,
