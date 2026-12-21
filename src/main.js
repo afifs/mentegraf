@@ -897,8 +897,10 @@ function buildMenu() {
         { type: 'separator' },
         { label: L.devTools, accelerator: 'F12', click: () => mainWindow.webContents.toggleDevTools() },
         { type: 'separator' },
-        { label: L.checkUpdates, click: () => { void checkForUpdate(true) } },
-        { label: L.autoUpdates, type: 'checkbox', checked: readUpdateState().auto, click: (item) => { writeUpdateState({ auto: !!item.checked }); buildMenu() } },
+        ...(STORE_BUILD ? [] : [
+          { label: L.checkUpdates, click: () => { void checkForUpdate(true) } },
+          { label: L.autoUpdates, type: 'checkbox', checked: readUpdateState().auto, click: (item) => { writeUpdateState({ auto: !!item.checked }); buildMenu() } }
+        ]),
         { label: currentLang === 'tr' ? 'Hakkında' : 'About', click: openAbout }
       ]
     }
@@ -1278,7 +1280,10 @@ async function checkForUpdate(manual) {
   if (what === 'new') send('update-available', release)
   else if (manual) send('update-result', 'current')
 }
+// The Microsoft Store version is updated by the Store: no checks of our own, no menu items.
+const STORE_BUILD = !!process.windowsStore
 function scheduleUpdateChecks() {
+  if (STORE_BUILD) return
   const auto = () => { if (readUpdateState().auto) void checkForUpdate(false) }
   setTimeout(auto, 5000)
   if (!updateTimer) updateTimer = setInterval(auto, 24 * 3600 * 1000)

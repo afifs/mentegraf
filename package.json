@@ -1,6 +1,6 @@
 {
   "name": "mentegraf",
-  "version": "3.1.0",
+  "version": "3.1.1",
   "description": "Author's Visual Knowledge Graph Tool",
   "main": "src/main.js",
   "author": "Afif Say",
@@ -13,6 +13,7 @@
     "build:win": "electron-builder --win --publish never",
     "build:mac": "electron-builder --mac --publish never",
     "build:linux": "electron-builder --linux --publish never",
+    "build:store": "electron-builder --win appx --publish never",
     "build": "electron-builder",
     "build:cm": "node tools/build-codemirror.mjs",
     "build:ize": "node tools/build-en-ize.js",
@@ -74,6 +75,15 @@
         }
       ],
       "icon": "assets/icon.ico"
+    },
+    "appx": {
+      "identityName": "CognitiveWorkshop.Mentegraf",
+      "publisher": "CN=32CC8B98-5739-4E17-84FC-18B86D555EBC",
+      "publisherDisplayName": "Cognitive Workshop",
+      "applicationId": "Mentegraf",
+      "displayName": "Mentegraf",
+      "backgroundColor": "transparent",
+      "languages": ["tr-TR", "en-US"]
     },
     "nsis": {
       "oneClick": false,

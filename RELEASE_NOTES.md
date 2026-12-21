@@ -1,3 +1,10 @@
+# Mentegraf v3.1.1 — Release Notes
+
+## Microsoft Store
+
+- Mentegraf is coming to the Microsoft Store (https://apps.microsoft.com/detail/9NGM3G6P4DPJ). The Store version is signed by Microsoft, so Windows shows no warnings when installing it, and the Store keeps it up to date; its own update check is off there.
+- The installers on GitHub stay as they are.
+
 # Mentegraf v3.1.0 — Release Notes
 
 ## Update check
