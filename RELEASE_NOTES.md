@@ -5,6 +5,10 @@
 - A new **Help** menu: **User guide** (F1) opens the manual on the web (https://afifs.github.io/mentegraf/), **Send feedback** opens an e-mail to the author in your mail program with the Mentegraf version already filled in; nothing is sent until you send it. The update check and **About** moved here from View.
 - The manual is now also a web site, built from the same texts as the Word and EPUB manual and updated with every change. Every page ends with a feedback link. The English manual is on its way.
 
+## Indexes in EPUB
+
+- An EPUB book now gets the index of terms and the index of names too, at the end, in Turkish alphabetical order. An e-book has no pages, so each entry links to its places, named by chapter (Görünmez Katil; Dikişleri Arayan Adam, 2, 3). Index entries found from the map are marked in EPUB as in Word.
+
 # Mentegraf v3.1.1 — Release Notes
 
 ## Microsoft Store

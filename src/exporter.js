@@ -30,12 +30,14 @@ const CROSSREF_FILTER = `-- Mentegraf: number figures, pictures and tables, turn
 -- In Word the number is a caption field (SEQ) inside a bookmark, a reference is a field (REF) to that
 -- bookmark and an index mark is an index entry field (XE): Word builds the lists of figures, the
 -- cross-references and the indexes itself, with page numbers. In other formats numbers and references
--- are plain text and index marks leave only their words.
+-- are plain text and index marks leave only their words; an EPUB that asks for indexes gets them at
+-- the end, sorted, each entry with links to its places, named by chapter (an e-book has no pages).
 local WORD = { fig = 'Şekil', res = 'Resim', tbl = 'Tablo' }
 local PICS = {}                          -- ids of figures whose node is a picture (Resim)
 local nums, count, bm = {}, { fig = 0, res = 0, tbl = 0 }, 0
 local entries = { t = 0, k = 0 }
 local DOCX = FORMAT:match('docx') ~= nil
+local EPUB = FORMAT:match('epub') ~= nil
 local BS = string.char(92)
 
 local function xml(s) return (tostring(s):gsub('&', '&amp;'):gsub('<', '&lt;'):gsub('>', '&gt;')) end
@@ -206,6 +208,99 @@ local references = {
   end
 }
 
+-- ── EPUB indexes ──
+-- Sort key: Turkish alphabetical order (ç after c, ı before i…) for a Turkish book, letters as they
+-- come otherwise; case does not count.
+local TR_ALPHA = 'aâbcçdefgğhıiîjklmnoöprsştuûüvyz'
+local TR_UPPER = { ['I'] = 'ı', ['İ'] = 'i', ['Ç'] = 'ç', ['Ğ'] = 'ğ', ['Ö'] = 'ö', ['Ş'] = 'ş', ['Ü'] = 'ü', ['Â'] = 'â', ['Î'] = 'î', ['Û'] = 'û' }
+local rank = {}
+do local n = 0; for _, c in utf8.codes(TR_ALPHA) do n = n + 1; rank[utf8.char(c)] = n end end
+local function sort_key(s, turkish)
+  local parts = {}
+  for _, c in utf8.codes(s) do
+    local ch = utf8.char(c)
+    if turkish then ch = TR_UPPER[ch] or ch end
+    ch = ch:lower()
+    -- letters of the alphabet first in their order, other letters and signs after them by code point
+    local r = (turkish and rank[ch]) or (1000 + utf8.codepoint(ch))
+    table.insert(parts, string.format('%06d', r))
+  end
+  return table.concat(parts)
+end
+local function trim(s) return (s:gsub('%s+', ' '):gsub('^ ', ''):gsub(' $', '')) end
+
+-- Turn the index marks of the chapters into anchors, note where they are. Returns { t = {…}, k = {…} }.
+local function collect_index(doc, wanted)
+  local found, chapter, n = { t = {}, k = {} }, '', 0
+  local function mark(el)
+    local kind = el.classes:includes('kisi') and 'k' or (el.classes:includes('dizin') and 't' or nil)
+    if not kind or not wanted[kind] then return nil end
+    local entry = trim(el.attributes['ad'] or pandoc.utils.stringify(el.content))
+    if entry == '' then return el.content end
+    n = n + 1
+    local id = 'mgix-' .. n
+    table.insert(found[kind], { entry = entry, sub = trim(el.attributes['alt'] or ''), id = id, chapter = chapter })
+    return pandoc.Span(el.content, pandoc.Attr(id))
+  end
+  for i, b in ipairs(doc.blocks) do
+    if b.t == 'Header' and b.level == 1 then chapter = pandoc.utils.stringify(b.content) end
+    doc.blocks[i] = pandoc.walk_block(b, { Span = mark })
+  end
+  return found
+end
+
+-- Links to the places: the chapter's name for its first place, 2, 3… for the next ones; chapters by "; ".
+local function place_links(refs)
+  local out, order, by = {}, {}, {}
+  for _, r in ipairs(refs) do
+    if not by[r.chapter] then by[r.chapter] = {}; table.insert(order, r.chapter) end
+    table.insert(by[r.chapter], r)
+  end
+  for ci, ch in ipairs(order) do
+    if ci > 1 then table.insert(out, pandoc.Str(';')); table.insert(out, pandoc.Space()) end
+    for i, r in ipairs(by[ch]) do
+      if i > 1 then table.insert(out, pandoc.Str(',')); table.insert(out, pandoc.Space()) end
+      local label = i == 1 and (ch ~= '' and ch or '→') or tostring(i)
+      table.insert(out, pandoc.Link({ pandoc.Str(label) }, '#' .. r.id))
+    end
+  end
+  return out
+end
+
+local function index_blocks(refs, turkish)
+  local mains, list = {}, {}
+  for _, r in ipairs(refs) do
+    local m = mains[r.entry]
+    if not m then m = { name = r.entry, refs = {}, subs = {}, sublist = {} }; mains[r.entry] = m; table.insert(list, m) end
+    if r.sub == '' then table.insert(m.refs, r)
+    else
+      local sb = m.subs[r.sub]
+      if not sb then sb = { name = r.sub, refs = {} }; m.subs[r.sub] = sb; table.insert(m.sublist, sb) end
+      table.insert(sb.refs, r)
+    end
+  end
+  local function by_key(a, b) return sort_key(a.name, turkish) < sort_key(b.name, turkish) end
+  table.sort(list, by_key)
+  local items = {}
+  for _, m in ipairs(list) do
+    local line = { pandoc.Str(m.name) }
+    if #m.refs > 0 then table.insert(line, pandoc.Space()); for _, x in ipairs(place_links(m.refs)) do table.insert(line, x) end end
+    local item = { pandoc.Plain(line) }
+    if #m.sublist > 0 then
+      table.sort(m.sublist, by_key)
+      local subs = {}
+      for _, sb in ipairs(m.sublist) do
+        local sl = { pandoc.Str(sb.name), pandoc.Space() }
+        for _, x in ipairs(place_links(sb.refs)) do table.insert(sl, x) end
+        table.insert(subs, { pandoc.Plain(sl) })
+      end
+      table.insert(item, pandoc.BulletList(subs))
+    end
+    table.insert(items, item)
+  end
+  return pandoc.BulletList(items)
+end
+
 function Pandoc(doc)
   local m = doc.meta
   local function str(k) return m[k] and pandoc.utils.stringify(m[k]) or nil end
@@ -214,8 +309,21 @@ function Pandoc(doc)
   WORD.tbl = str('mentegraf-table') or WORD.tbl
   for _, v in ipairs(m['mentegraf-pictures'] or {}) do PICS[pandoc.utils.stringify(v)] = true end
   doc = doc:walk(numbering)
-  doc = doc:walk(references)
   local lists = m['mentegraf-lists']
+  if EPUB and lists then
+    local function title(k) return lists[k] and pandoc.utils.stringify(lists[k]) or nil end
+    local found = collect_index(doc, { t = title('t') ~= nil, k = title('k') ~= nil })
+    doc = doc:walk(references)
+    local turkish = (str('lang') or 'tr'):match('^tr') ~= nil
+    for _, k in ipairs({ 't', 'k' }) do
+      if title(k) and #found[k] > 0 then
+        table.insert(doc.blocks, pandoc.Header(1, title(k), pandoc.Attr('mentegraf-index-' .. k, { 'unnumbered' })))
+        table.insert(doc.blocks, index_blocks(found[k], turkish))
+      end
+    end
+    return doc
+  end
+  doc = doc:walk(references)
   if not DOCX or not lists then return doc end
   -- Lists of figures, pictures and tables after the contents; indexes at the end, after the references.
   local note = str('mentegraf-update-note') or 'F9'
@@ -433,6 +541,11 @@ async function render({ projectDir, text, lang, outFile, csl, reference, format,
     const meta = { lang: tr ? 'tr-TR' : 'en-GB', 'mentegraf-figure': tr ? 'Şekil' : 'Figure', 'mentegraf-picture': tr ? 'Resim' : 'Picture', 'mentegraf-table': tr ? 'Tablo' : 'Table' }
     if (Array.isArray(pictures) && pictures.length) meta['mentegraf-pictures'] = pictures.map(String)
     const want = lists && typeof lists === 'object' ? Object.keys(LIST_TITLES).filter(k => lists[k]) : []
+    if (want.length && to === 'epub3' && want.some(k => k === 't' || k === 'k')) {
+      // An e-book gets the indexes only (lists of figures need page numbers).
+      meta['mentegraf-lists'] = {}
+      want.filter(k => k === 't' || k === 'k').forEach(k => { meta['mentegraf-lists'][k] = LIST_TITLES[k][tr ? 0 : 1] })
+    }
     if (want.length && to === 'docx') {
       meta['mentegraf-lists'] = {}
       want.forEach(k => { meta['mentegraf-lists'][k] = LIST_TITLES[k][tr ? 0 : 1] })

@@ -81,7 +81,7 @@ async function compileBook({ projectDir, items, title, format, lang, csl, refere
     return { out: outFile, warnings }
   }
   const dirs = [path.join(projectDir, 'manuscript'), path.join(projectDir, 'notes'), projectDir]
-  if (format === 'docx' && Array.isArray(index) && index.length) markdown = Indexer.mark(markdown, index).markdown
+  if ((format === 'docx' || format === 'epub') && Array.isArray(index) && index.length) markdown = Indexer.mark(markdown, index).markdown
   const r = await Exporter.render({ projectDir, text: markdown, lang, outFile, csl, reference, format, title, toc: true, resourceDirs: dirs, pictures, lists })
   return { out: r.out, warnings: warnings.concat(r.warnings) }
 }

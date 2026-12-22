@@ -36,6 +36,20 @@ function docxEntry(file, name) {
   }
   return null
 }
+// All XHTML of an EPUB, in zip order.
+function epubText(file) {
+  const buf = fs.readFileSync(file), out = []
+  let i = 0
+  while ((i = buf.indexOf(Buffer.from([0x50, 0x4b, 0x03, 0x04]), i)) >= 0) {
+    const method = buf.readUInt16LE(i + 8), size = buf.readUInt32LE(i + 18)
+    const nameLen = buf.readUInt16LE(i + 26), extraLen = buf.readUInt16LE(i + 28)
+    const entry = buf.slice(i + 30, i + 30 + nameLen).toString()
+    const start = i + 30 + nameLen + extraLen
+    if (/\.xhtml$/.test(entry)) { const data = buf.slice(start, start + size); out.push((method === 8 ? zlib.inflateRawSync(data) : data).toString('utf8')) }
+    i = start
+  }
+  return out.join('\n')
+}
 // What Word shows: field instructions (SEQ, REF, XE…) are not text.
 const spawnText = file => require('child_process').spawnSync(Exporter.findPandoc(), ['-t', 'plain', '--wrap=none', file], { encoding: 'utf8' }).stdout
 const words = xml => (xml || '').replace(/<w:instrText[^>]*>[\s\S]*?<\/w:instrText>/g, '').replace(/<w:tab\/>/g, ' ').replace(/<[^>]+>/g, '')
@@ -231,16 +245,34 @@ const TEXT = [
     assert.ok(!styles.includes('ImageCaption') && !styles.includes('TableCaption'), styles.join(' '))
   })
 
-  await test('EPUB: plain numbers and references, index marks leave only their words', async () => {
+  await test('EPUB: plain numbers and references, index marks leave only their words when no index is asked for', async () => {
     if (!Exporter.pandocInfo().ok) skip('Pandoc 2.17+ not installed')
     Exporter.BBT.port = 1
     const dir = tmp(), out = path.join(dir, 'e.epub')
     const text = '# Bir\n\n[Geri besleme]{.dizin} ve [Peirce]{.kisi}.\n'
-    await Exporter.render({ projectDir: dir, text, lang: 'tr', outFile: out, format: 'epub', resourceDirs: [dir], lists: { t: true, k: true } })
+    await Exporter.render({ projectDir: dir, text, lang: 'tr', outFile: out, format: 'epub', resourceDirs: [dir], lists: {} })
     const buf = fs.readFileSync(out)
     assert.ok(buf.length > 0)
     const html = spawnText(out)
     assert.ok(html.includes('Geri besleme ve Peirce.') && !html.includes('Dizin'), html)
+  })
+
+  await test('EPUB: an index of terms and one of names, in Turkish order, with links to every place by chapter', async () => {
+    if (!Exporter.pandocInfo().ok) skip('Pandoc 2.17+ not installed')
+    Exporter.BBT.port = 1
+    const dir = tmp(), out = path.join(dir, 'i.epub')
+    const text = '# Bir\n\n[Çam]{.dizin} ve [cam]{.dizin ad="Cam"} ve [Peirce]{.kisi}.\n\n# İki\n\n[Cam]{.dizin} yine; [olumlu geri besleme]{.dizin ad="Geri besleme" alt="olumlu"}.\n'
+    await Exporter.render({ projectDir: dir, text, lang: 'tr', outFile: out, format: 'epub', resourceDirs: [dir], lists: { t: true, k: true } })
+    assert.ok(spawnText(out).includes('Çam ve cam ve Peirce.'), 'the words stay in the text')
+    const xhtml = epubText(out)
+    assert.ok(/id="mgix-1"/.test(xhtml), 'anchors in the text')
+    const ix = xhtml.slice(xhtml.lastIndexOf('Terim Dizini'))
+    assert.ok(xhtml.includes('Terim Dizini') && xhtml.includes('Ad Dizini'), 'both indexes')
+    const plain = ix.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
+    assert.ok(plain.indexOf('Cam') < plain.indexOf('Çam') && plain.indexOf('Çam') < plain.indexOf('Geri besleme'), 'Turkish order: ' + plain)
+    assert.ok(/Cam\s+Bir\s*;\s*İki/.test(plain), 'Cam: a link per chapter: ' + plain)
+    assert.ok(plain.indexOf('olumlu') > plain.indexOf('Geri besleme'), 'subentry under its entry')
+    assert.ok((ix.match(/href="[^"]*#mgix-\d+"/g) || []).length >= 5, 'links to the places')
   })
 
   console.log(passed + ' passed' + (skipped ? ', ' + skipped + ' skipped' : '') + (process.exitCode ? ', some FAILED' : ''))

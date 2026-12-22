@@ -108,7 +108,7 @@ if (pv && pv[0] >= 3) {
     assert.ok(fs.existsSync(path.join(tr, 'index.html')))
     assert.ok(fs.existsSync(path.join(tr, 'mentegraf-nedir.html')))
     assert.ok(fs.existsSync(path.join(tr, 'assets', 'ana-ekran.png')))
-    assert.ok(fs.existsSync(path.join(out, 'guide.css')))
+    assert.ok(fs.existsSync(path.join(out, 'guide.css')) && fs.existsSync(path.join(out, 'logo.png')) && fs.existsSync(path.join(out, 'icon.png')))
     assert.ok(fs.existsSync(path.join(out, 'index.html')))
     assert.ok(fs.existsSync(path.join(out, 'en', 'index.html')))
     const ch = fs.readFileSync(path.join(tr, 'mentegraf-nedir.html'), 'utf8')

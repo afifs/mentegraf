@@ -189,6 +189,8 @@ function build({ guideDir, outDir, baseUrl, pandoc }) {
       count++
     }
     fs.copyFileSync(path.join(HERE, 'guide.css'), path.join(outDir, 'guide.css'))
+    fs.copyFileSync(path.join(HERE, 'logo.png'), path.join(outDir, 'logo.png'))
+    fs.copyFileSync(path.join(ROOT, 'assets', 'icon.png'), path.join(outDir, 'icon.png'))
     fs.writeFileSync(path.join(outDir, 'index.html'), fs.readFileSync(path.join(HERE, 'root.html'), 'utf8'), 'utf8')
     fs.mkdirSync(path.join(outDir, 'en'), { recursive: true })
     const enBody = fs.readFileSync(path.join(HERE, 'en-index.html'), 'utf8') + '\n<footer class="mg-feedback">' + feedbackHtml('English guide', baseUrl + 'en/', 'en') + '</footer>'

@@ -34,11 +34,13 @@ Word kitabına sayfa numaralı listeleri ve dizinleri Word'ün kendisi yapar; Me
 
 Kitapta hiç tablo yoksa tablolar listesi, dizine giren bir şey yoksa o dizin konmaz. Word dosyayı açınca "alanlar güncellensin mi?" diye sorar; **Evet** deyince listeler ve dizinler sayfa numaralarıyla dolar. Sormazsa ya da sonradan sayfa düzeni değişirse: Ctrl+A, sonra F9.
 
+**EPUB kitabında** sayfa olmadığı için şekil ve tablo listeleri yoktur; işaretli dizinler ise kitabın sonuna gelir. Her terimin yanında geçtiği bölümlerin adları bağlantı olarak durur; aynı bölümde birden çok kez geçiyorsa 2, 3… diye devam eder. Bağlantıya dokununca metindeki yere gidilir.
+
 ## Dizine girecek yerler
 
 Bir terim ya da ad dizine iki yoldan girer.
 
-**Haritadan, kendiliğinden.** Kavram, terim ve fikir düğümleri terim dizinine; kişi, kurum ve olay düğümleri ad dizinine girer. Derlerken Mentegraf bu adların metinlerde geçtiği yerleri bulur ve her paragrafta ilk geçtiği yeri işaretler. Metin dosyalarınız değişmez; işaretler yalnızca Word kitabına konur.
+**Haritadan, kendiliğinden.** Kavram, terim ve fikir düğümleri terim dizinine; kişi, kurum ve olay düğümleri ad dizinine girer. Derlerken Mentegraf bu adların metinlerde geçtiği yerleri bulur ve her paragrafta ilk geçtiği yeri işaretler. Metin dosyalarınız değişmez; işaretler yalnızca derlenen Word ve EPUB kitabına konur.
 
 - Düğümün adındaki parantezli ikinci ad da aranır: "Geri besleme (geribildirim)" düğümü, metinde "geribildirim" geçen yerde de "Geri besleme" olarak dizine girer.
 - Ekli hâller bulunur: "geri beslemenin", "karmaşıklığın". Kişi adlarında yalnızca kesmeyle gelen ek sayılır: "Peirce'in" bulunur, "Peirceian" bulunmaz. Dört harften kısa adlar yalnızca tek başına geçtiklerinde bulunur.

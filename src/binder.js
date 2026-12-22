@@ -526,11 +526,11 @@ var Binder = (function () {
     var el = $('bSum'); el.textContent = L('compiling'); el.classList.add('bflash')
     try {
       var settings = Object.assign({ language: curLang === 'en' ? 'en' : 'tr' }, window.exportSettings || {})
-      // Word: pictures numbered apart, lists and indexes, index entries from the map.
+      // Word: pictures numbered apart, lists and indexes, index entries from the map. EPUB: the indexes.
       var ls = window.ExportSettings ? ExportSettings.lists() : {}
       settings.lists = ls
       if (window.Figures && Figures.pictureIds) settings.pictures = Figures.pictureIds()
-      var index = format === 'docx' && ls.auto !== false && window.Gloss && Gloss.indexEntries ? Gloss.indexEntries() : []
+      var index = (format === 'docx' || format === 'epub') && ls.auto !== false && window.Gloss && Gloss.indexEntries ? Gloss.indexEntries() : []
       var r = await api().compileBook({ title: data.title || bookTitle(), items: items, format: format, settings: settings, index: index })
       if (r && r.error === 'untitled') alert(L('saveFirst'))
       else if (r && r.error === 'empty') flash(L('compileEmpty'))

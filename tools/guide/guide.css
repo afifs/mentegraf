@@ -1,7 +1,7 @@
-/* Mentegraf user guide: light background, Mentegraf's warm gold, easy reading. */
+/* Mentegraf user guide: light background, the logo's teal, easy reading. */
 :root {
   --bg: #faf8f3; --panel: #f3efe5; --text: #2b2620; --dim: #6b6255; --line: #e2dccd;
-  --gold: #9a7a3c; --gold-dark: #7a5f2c; --link: #7a5a1e; --current: #efe6d2;
+  --gold: #0b6a67; --gold-dark: #084f4d; --link: #0b6a67; --current: #dcefed;
 }
 * { box-sizing: border-box; }
 html { font-size: 17px; }
@@ -10,7 +10,8 @@ a { color: var(--link); }
 a:hover { color: var(--gold-dark); }
 
 .mg-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .7rem 1.5rem; border-bottom: 1px solid var(--line); background: #fff; position: sticky; top: 0; z-index: 2; }
-.mg-brand { font-weight: 600; color: var(--text); text-decoration: none; }
+.mg-brand { display: flex; align-items: center; gap: .7rem; font-weight: 600; color: var(--text); text-decoration: none; }
+.mg-logo { height: 44px; width: auto; }
 .mg-header-links a { margin-left: 1rem; font-size: .9rem; color: var(--dim); text-decoration: none; }
 .mg-header-links a:hover { color: var(--gold-dark); }
 
