@@ -1,6 +1,6 @@
 {
   "name": "mentegraf",
-  "version": "3.1.1",
+  "version": "3.2.0",
   "description": "Author's Visual Knowledge Graph Tool",
   "main": "src/main.js",
   "author": "Afif Say",
@@ -14,10 +14,11 @@
     "build:mac": "electron-builder --mac --publish never",
     "build:linux": "electron-builder --linux --publish never",
     "build:store": "electron-builder --win appx --publish never",
+    "build:guide": "node tools/build-guide-site.js",
     "build": "electron-builder",
     "build:cm": "node tools/build-codemirror.mjs",
     "build:ize": "node tools/build-en-ize.js",
-    "test": "node test/projectStore.test.js && node test/exporter.test.js && node test/styles.test.js && node test/compiler.test.js && node test/search.test.js && node test/dictionary.test.js && node test/speller.test.js && node test/suspicious.test.js && node test/replace.test.js && node test/indexer.test.js && node test/templates.test.js && node test/projectTemplates.test.js && node test/translationCore.test.js && node test/translationStore.test.js && node test/translation.test.js && node test/languages.test.js && node test/lookup.test.js && node test/markup.test.js && node test/tdkWords.test.js && node test/updateCheck.test.js"
+    "test": "node test/projectStore.test.js && node test/exporter.test.js && node test/styles.test.js && node test/compiler.test.js && node test/search.test.js && node test/dictionary.test.js && node test/speller.test.js && node test/suspicious.test.js && node test/replace.test.js && node test/indexer.test.js && node test/templates.test.js && node test/projectTemplates.test.js && node test/translationCore.test.js && node test/translationStore.test.js && node test/translation.test.js && node test/languages.test.js && node test/lookup.test.js && node test/markup.test.js && node test/tdkWords.test.js && node test/updateCheck.test.js && node test/guideSite.test.js"
   },
   "dependencies": {
     "dictionary-en": "4.0.0",

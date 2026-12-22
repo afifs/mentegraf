@@ -11,6 +11,7 @@ mentegraf-node: ch12
 | Ctrl+S | kaydet |
 | Ctrl+Shift+S | farklı kaydet |
 | Ctrl+O | aç |
+| F1 | kılavuzu tarayıcıda aç |
 | Ctrl+N | yeni proje |
 | Ctrl+Z / Ctrl+Shift+Z | geri al / yinele |
 | Ctrl+D | düğüm ekle |

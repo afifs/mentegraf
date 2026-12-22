@@ -32,6 +32,7 @@ const MENU_LABELS = {
     file: 'Dosya', newProject: 'Yeni Proje', open: 'Aç...', save: 'Kaydet',
     saveAs: 'Farklı Kaydet...', autoSave: 'Otomatik kaydet', quit: 'Çıkış',
     checkUpdates: 'Güncellemeleri denetle', autoUpdates: 'Güncellemeleri otomatik denetle',
+    help: 'Yardım', guide: 'Kılavuz', feedback: 'Geri bildirim gönder…', about: 'Hakkında',
     edit: 'Düzenle', addNode: 'Düğüm Ekle', linkMode: 'Bağlantı Modu',
     deleteSelected: 'Seçili Sil', undo: 'Geri Al', redo: 'Yinele',
     view: 'Görünüm', relayout: 'Yeniden Düzenle', fitAll: 'Tümüne Sığdır',
@@ -73,6 +74,7 @@ const MENU_LABELS = {
     file: 'File', newProject: 'New Project', open: 'Open...', save: 'Save',
     saveAs: 'Save As...', autoSave: 'Auto-save', quit: 'Quit',
     checkUpdates: 'Check for updates', autoUpdates: 'Check for updates automatically',
+    help: 'Help', guide: 'User guide', feedback: 'Send feedback…', about: 'About',
     edit: 'Edit', addNode: 'Add Node', linkMode: 'Link Mode',
     deleteSelected: 'Delete Selected', undo: 'Undo', redo: 'Redo',
     view: 'View', relayout: 'Relayout', fitAll: 'Fit All',
@@ -895,13 +897,22 @@ function buildMenu() {
         { label: L.textSearch, accelerator: 'CmdOrCtrl+Shift+H', click: () => mainWindow.webContents.send('menu-action', 'text-search') },
         { label: L.spellcheck, type: 'checkbox', checked: spell.enabled, click: () => send('menu-action', 'toggle-spellcheck') },
         { type: 'separator' },
-        { label: L.devTools, accelerator: 'F12', click: () => mainWindow.webContents.toggleDevTools() },
+        { label: L.devTools, accelerator: 'F12', click: () => mainWindow.webContents.toggleDevTools() }
+      ]
+    },
+    {
+      label: L.help,
+      role: 'help',
+      submenu: [
+        { label: L.guide, accelerator: 'F1', click: openGuide },
+        { label: L.feedback, click: sendFeedback },
         { type: 'separator' },
         ...(STORE_BUILD ? [] : [
           { label: L.checkUpdates, click: () => { void checkForUpdate(true) } },
-          { label: L.autoUpdates, type: 'checkbox', checked: readUpdateState().auto, click: (item) => { writeUpdateState({ auto: !!item.checked }); buildMenu() } }
+          { label: L.autoUpdates, type: 'checkbox', checked: readUpdateState().auto, click: (item) => { writeUpdateState({ auto: !!item.checked }); buildMenu() } },
+          { type: 'separator' }
         ]),
-        { label: currentLang === 'tr' ? 'Hakkında' : 'About', click: openAbout }
+        { label: L.about, click: openAbout }
       ]
     }
   ])
@@ -1292,6 +1303,47 @@ ipcMain.on('update-open', (event, url) => {
   if (typeof url === 'string' && url.startsWith(RELEASES_PREFIX)) void require('electron').shell.openExternal(url)
 })
 ipcMain.on('update-skip', (event, version) => { if (typeof version === 'string') writeUpdateState({ skipped: version }) })
+
+// ───────── help: the guide on the web, feedback by e-mail ─────────
+// The guide site is built from docs/kilavuz by tools/build-guide-site.js and published on GitHub
+// Pages; the github.io address keeps working (it forwards) once the site has its own domain.
+const GUIDE_URL = 'https://afifs.github.io/mentegraf/'
+const FEEDBACK_MAIL = 'afif@afifsay.org'
+function openGuide() {
+  const url = GUIDE_URL + (currentLang === 'tr' ? 'tr/' : 'en/')
+  require('electron').shell.openExternal(url).catch(() => cannotOpen(url))
+}
+// No browser or mail program answered: say where to go instead of doing nothing.
+function cannotOpen(target, mail) {
+  const tr = currentLang === 'tr'
+  const { clipboard } = require('electron')
+  const buttons = mail
+    ? (tr ? ['Adresi kopyala', 'GitHub’da bildir', 'Kapat'] : ['Copy the address', 'Report on GitHub', 'Close'])
+    : (tr ? ['Adresi kopyala', 'Kapat'] : ['Copy the address', 'Close'])
+  const message = mail
+    ? (tr ? 'E-posta programı açılamadı. Geri bildiriminizi şu adrese yazabilirsiniz:' : 'No mail program could be opened. You can write your feedback to:')
+    : (tr ? 'Tarayıcı açılamadı. Kılavuzun adresi:' : 'No browser could be opened. The guide is at:')
+  dialog.showMessageBox(mainWindow, { type: 'info', message, detail: target, buttons, defaultId: 0, cancelId: buttons.length - 1 }).then(({ response }) => {
+    if (response === 0) clipboard.writeText(target)
+    else if (mail && response === 1) require('electron').shell.openExternal('https://github.com/afifs/mentegraf/issues/new').catch(() => {})
+  }).catch(() => {})
+}
+// An e-mail to the author in the user's mail program, nothing sent until they send it.
+function feedbackMailto(lang, version, system) {
+  const tr = lang === 'tr'
+  const subject = tr ? 'Mentegraf geri bildirim' : 'Mentegraf feedback'
+  const body = (tr
+    ? ['Ne yapıyordunuz?', '', '', 'Ne bekliyordunuz?', '', '', 'Ne oldu?', '', '']
+    : ['What were you doing?', '', '', 'What did you expect?', '', '', 'What happened?', '', '']
+  ).concat(['---', 'Mentegraf ' + version + ' · ' + system]).join('\r\n')
+  return 'mailto:' + FEEDBACK_MAIL + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body)
+}
+function sendFeedback() {
+  const os = require('os')
+  const system = { win32: 'Windows', darwin: 'macOS', linux: 'Linux' }[process.platform] || process.platform
+  require('electron').shell.openExternal(feedbackMailto(currentLang, app.getVersion() + (STORE_BUILD ? ' (Store)' : ''), system + ' ' + os.release()))
+    .catch(() => cannotOpen(FEEDBACK_MAIL, true))
+}
 
 // ═══ ZOTERO LOCAL API PROXY ═══
 const { shell } = require('electron')

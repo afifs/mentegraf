@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>$pagetitle$</title>
+  <link rel="stylesheet" href="../guide.css" />
+</head>
+<body>
+<header class="mg-header">
+  <a class="mg-brand" href="index.html">$title$</a>
+  <nav class="mg-header-links"><a href="../en/" hreflang="en">English</a> <a href="https://www.afifsay.org/">afifsay.org</a></nav>
+</header>
+<div class="mg-layout">
+<nav class="mg-sidebar" aria-label="İçindekiler">
+<p class="mg-sidebar-title"><a href="index.html">İçindekiler</a></p>
+<!--MG-TOC-->
+</nav>
+<main class="mg-main">
+$if(top)$
+$body$
+<nav class="mg-pager">
+<span>$if(previous.url)$<a href="$previous.url$" rel="prev">← $previous.title$</a>$endif$</span>
+<span>$if(next.url)$<a href="$next.url$" rel="next">$next.title$ →</a>$endif$</span>
+</nav>
+$else$
+<h1>$title$</h1>
+<p class="mg-lead">Mentegraf’ın kullanma kılavuzu. Kılavuzun kendisi de bir Mentegraf projesidir: aynı metinlerden Word ve EPUB olarak da derlenir. Bir bölüm seçin.</p>
+<div class="mg-home">
+<!--MG-TOC-->
+</div>
+$body$
+$endif$
+<footer class="mg-feedback">
+<!--MG-FEEDBACK-->
+</footer>
+</main>
+</div>
+</body>
+</html>

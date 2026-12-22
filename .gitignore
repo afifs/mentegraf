@@ -8,3 +8,6 @@ package-lock.json
 
 # the manual is a Mentegraf project: keep its project file
 !docs/**/project.mentegraf
+
+# the guide site, built by tools/build-guide-site.js
+/site/
