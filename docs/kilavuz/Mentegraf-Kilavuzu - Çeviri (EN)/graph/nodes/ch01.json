@@ -1,0 +1,25 @@
+{
+  "id": "ch01",
+  "label": "What is Mentegraf?",
+  "type": "chapter",
+  "fragment": "manuscript/01-mentegraf-nedir.md",
+  "status": "idea",
+  "description": "",
+  "notes": "",
+  "tags": [],
+  "auditOk": [
+    "pn:en_serial:manuscript/01-mentegraf-nedir.md",
+    "tr:g:manuscript/02-proje-klasoru.md",
+    "pn:en_serial:manuscript/03-harita.md",
+    "pn:en_serial:manuscript/04-metin-bolmesi.md",
+    "tr:g:manuscript/05-dipnot-atif-pasaj.md",
+    "tr:g:manuscript/04-metin-bolmesi.md",
+    "pn:en_quotes:manuscript/04-metin-bolmesi.md",
+    "pn:en_serial:manuscript/06-sekil-tablo.md",
+    "tr:g:manuscript/06-sekil-tablo.md",
+    "pn:en_dash:manuscript/07-kitap-plani.md",
+    "tr:g:manuscript/07-kitap-plani.md",
+    "pn:en_quotes:manuscript/08-derleme.md",
+    "pn:en_dash:manuscript/08-derleme.md"
+  ]
+}

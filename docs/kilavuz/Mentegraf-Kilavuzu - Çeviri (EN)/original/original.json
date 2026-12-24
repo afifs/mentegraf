@@ -1,0 +1,87 @@
+{
+  "origin": {
+    "kind": "mentegraf",
+    "path": "../Mentegraf-Kilavuzu",
+    "imported": "2026-12-22T15:37:59.379Z"
+  },
+  "chapters": [
+    {
+      "key": "ch01",
+      "title": "Mentegraf nedir?",
+      "file": "manuscript/01-mentegraf-nedir.md",
+      "part": "Başlarken"
+    },
+    {
+      "key": "ch02",
+      "title": "Proje klasörü ve kaydetme",
+      "file": "manuscript/02-proje-klasoru.md",
+      "part": "Başlarken"
+    },
+    {
+      "key": "ch03",
+      "title": "Harita: düğümler ve bağlantılar",
+      "file": "manuscript/03-harita.md",
+      "part": "Harita"
+    },
+    {
+      "key": "ch04",
+      "title": "Metin bölmesi",
+      "file": "manuscript/04-metin-bolmesi.md",
+      "part": "Yazmak"
+    },
+    {
+      "key": "ch05",
+      "title": "Dipnot, atıf ve pasaj",
+      "file": "manuscript/05-dipnot-atif-pasaj.md",
+      "part": "Yazmak"
+    },
+    {
+      "key": "ch06",
+      "title": "Şekiller ve tablolar",
+      "file": "manuscript/06-sekil-tablo.md",
+      "part": "Yazmak"
+    },
+    {
+      "key": "ch07",
+      "title": "Kitap planı",
+      "file": "manuscript/07-kitap-plani.md",
+      "part": "Kitap"
+    },
+    {
+      "key": "ch08",
+      "title": "Derleme ve dışa aktarım",
+      "file": "manuscript/08-derleme.md",
+      "part": "Kitap"
+    },
+    {
+      "key": "ch09",
+      "title": "Sınıflandırma ve arama",
+      "file": "manuscript/09-siniflandirma-arama.md",
+      "part": "Düşünmek"
+    },
+    {
+      "key": "ch10",
+      "title": "Argüman katmanı",
+      "file": "manuscript/10-arguman.md",
+      "part": "Düşünmek"
+    },
+    {
+      "key": "ch11",
+      "title": "İş listesi ve bölüm özeti",
+      "file": "manuscript/11-is-listesi-ozet.md",
+      "part": "Düşünmek"
+    },
+    {
+      "key": "ch13",
+      "title": "Çeviri",
+      "file": "manuscript/13-ceviri.md",
+      "part": "Çevirmek"
+    },
+    {
+      "key": "ch12",
+      "title": "Ek A — Kısayollar",
+      "file": "manuscript/12-kisayollar.md",
+      "part": "Ekler"
+    }
+  ]
+}

@@ -39,10 +39,23 @@ test('flattenPlan: an excluded chapter hides its children; empty or repeated slu
 test('flattenPlan: included chapters in order, as level-1 items, grouped by part', () => {
   const r = G.flattenPlan(MAN, id => NODES[id])
   assert.deepStrictEqual(r.items, [
-    { kind: 'node', title: 'Mentegraf nedir?', level: 1, path: 'manuscript/01-mentegraf-nedir.md', id: 'mentegraf-nedir' },
-    { kind: 'node', title: 'Kısayollar', level: 1, path: 'manuscript/12-kisayollar.md', id: 'kisayollar' }
+    { kind: 'node', title: 'Mentegraf nedir?', level: 1, path: 'manuscript/01-mentegraf-nedir.md', id: 'mentegraf-nedir', node: 'ch01' },
+    { kind: 'node', title: 'Kısayollar', level: 1, path: 'manuscript/12-kisayollar.md', id: 'kisayollar', node: 'ch03' }
   ])
   assert.deepStrictEqual(r.groups, [{ title: 'Başlarken', ids: ['mentegraf-nedir'] }, { title: null, ids: ['kisayollar'] }])
+})
+
+test('flattenPlan: with slug "label" (the English guide), page names come from the chapter titles', () => {
+  const nodes = { ch01: { label: 'What is Mentegraf?', fragment: 'manuscript/01-mentegraf-nedir.md' }, ch03: { label: 'Appendix A — Shortcuts', fragment: 'manuscript/12-kisayollar.md' } }
+  const r = G.flattenPlan(MAN, id => nodes[id], { slug: 'label' })
+  assert.deepStrictEqual(r.items.map(i => i.id), ['what-is-mentegraf', 'appendix-a-shortcuts'])
+  assert.deepStrictEqual(r.items.map(i => i.node), ['ch01', 'ch03'])
+})
+
+test('switchLink: the other language\'s page for the same chapter, else its contents page', () => {
+  const html = '<a class="mg-other" href="../en/MG-OTHER-PAGE" hreflang="en">English</a>'
+  assert.strictEqual(G.switchLink(html, 'what-is-mentegraf.html'), '<a class="mg-other" href="../en/what-is-mentegraf.html" hreflang="en">English</a>')
+  assert.strictEqual(G.switchLink(html, null), '<a class="mg-other" href="../en/" hreflang="en">English</a>')
 })
 
 test('tagHeading: adds the id, merges into an attribute block, keeps an id that is already there', () => {
@@ -119,6 +132,29 @@ if (pv && pv[0] >= 3) {
     assert.ok(/Şekil 1/.test(ch), 'figures numbered')
     assert.ok(!/MG-(TOC|FEEDBACK)/.test(ch), 'placeholders filled')
     assert.ok(fs.existsSync(path.join(tr, 'ceviri.html')) && fs.readFileSync(path.join(tr, 'index.html'), 'utf8').includes('href="ceviri.html"'), 'every chapter in the contents, by its stable name')
+    fs.rmSync(out, { recursive: true, force: true })
+  })
+
+  test('build: with the English translation project, en/ is the English guide and each page links to its counterpart', () => {
+    const out = fs.mkdtempSync(path.join(os.tmpdir(), 'guide-'))
+    const kil = path.join(__dirname, '..', 'docs', 'kilavuz')
+    const r = G.build({ guideDir: path.join(kil, 'Mentegraf-Kilavuzu'), enDir: path.join(kil, 'Mentegraf-Kilavuzu - Çeviri (EN)'), outDir: out, baseUrl: 'https://example.org/g/' })
+    assert.ok(r.pages >= 20, 'pages: ' + r.pages)
+    const en = path.join(out, 'en')
+    const ch = fs.readFileSync(path.join(en, 'what-is-mentegraf.html'), 'utf8')
+    assert.ok(/<html lang="en/.test(ch), 'English page')
+    assert.ok(ch.includes('>Contents<') && !ch.includes('İçindekiler'), 'English labels')
+    assert.ok(ch.includes('href="../tr/mentegraf-nedir.html"'), 'link to the Turkish counterpart')
+    assert.ok(ch.includes(encodeURIComponent('https://example.org/g/en/what-is-mentegraf.html')), 'page address in the e-mail')
+    assert.ok(ch.includes('Feedback on this page'), 'English feedback')
+    assert.ok(/Figure 1/.test(ch), 'English figure label')
+    assert.ok(!/\^[a-z0-9]{6}\b/.test(ch.replace(/<[^>]*>/g, '')), 'paragraph ids removed')
+    assert.ok(fs.existsSync(path.join(en, 'assets', 'ana-ekran.png')))
+    assert.ok(fs.readFileSync(path.join(en, 'index.html'), 'utf8').includes('href="translation.html"'), 'contents by English names')
+    assert.ok(!fs.readFileSync(path.join(en, 'index.html'), 'utf8').includes('being written'), 'not the placeholder')
+    const trch = fs.readFileSync(path.join(out, 'tr', 'mentegraf-nedir.html'), 'utf8')
+    assert.ok(trch.includes('href="../en/what-is-mentegraf.html"'), 'Turkish page links to the English one')
+    assert.ok(/<html lang="tr/.test(trch))
     fs.rmSync(out, { recursive: true, force: true })
   })
 } else console.log('  skip build (Pandoc 3 not found)')

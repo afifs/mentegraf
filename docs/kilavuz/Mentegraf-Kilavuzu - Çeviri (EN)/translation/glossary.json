@@ -1,0 +1,698 @@
+{
+  "version": 1,
+  "terms": [
+    {
+      "id": "g6q0p0s",
+      "original": "Ad dizini",
+      "target": "Index of names",
+      "note": "",
+      "exact": false
+    },
+    {
+      "id": "g4a6j5i",
+      "original": "alt yazı",
+      "target": "caption",
+      "note": "UI label (src/lang en.json)",
+      "exact": false
+    },
+    {
+      "id": "gvw6nvc",
+      "original": "Argüman katmanı",
+      "target": "argument layer",
+      "note": "",
+      "exact": false
+    },
+    {
+      "id": "giwefz7",
+      "original": "atıf",
+      "target": "citation",
+      "note": "",
+      "exact": false
+    },
+    {
+      "id": "gl5sqi5",
+      "original": "Atlandı",
+      "target": "omitted; skipped",
+      "note": "omitted: translation paragraph status; skipped: search and replace",
+      "exact": false
+    },
+    {
+      "id": "gsv96bc",
+      "original": "Ayarlar",
+      "target": "Settings",
+      "note": "UI label (src/lang en.json)",
+      "exact": false
+    },
+    {
+      "id": "gnzqz6p",
+      "original": "Bağlantı",
+      "target": "connection",
+      "note": "UI: Connections",
+      "exact": false
+    },
+    {
+      "id": "g4e333z",
+      "original": "Bağlantılar",
+      "target": "Connections",
+      "note": "UI label (src/lang en.json)",
+      "exact": false
+    },
+    {
+      "id": "gi1hx3a",
+      "original": "Belge dili",
+      "target": "Document language",
+      "note": "UI label (src/lang en.json)",
+      "exact": false
+    },
+    {
+      "id": "g0tafpw",
+      "original": "Bölüm",
+      "target": "chapter",
+      "note": "",
+      "exact": false
+    },
+    {
+      "id": "gse44gr",
+      "original": "Bölüm özeti",
+      "target": "Chapter brief",
+      "note": "UI",
+      "exact": false
+    },
+    {
+      "id": "guu8xb4",
+      "original": "Bölümler",
+      "target": "Chapters",
+      "note": "UI label (src/lang en.json)",
+      "exact": false
+    },
+    {
+      "id": "g6bws3o",
+      "original": "Bu projede yok say",
+      "target": "Ignore in this project",
+      "note": "UI label (src/lang en.json)",
+      "exact": false
+    },
+    {
+      "id": "g3j8met",
+      "original": "Bu sürümü atla",
+      "target": "Skip this version",
+      "note": "UI label (src/lang en.json)",
+      "exact": false
+    },
+    {
+      "id": "gvgco6l",
+      "original": "Bütün sözcük",
+      "target": "Whole word",
+      "note": "UI label (src/lang en.json)",
+      "exact": false
+    },
+    {
+      "id": "ghp02ra",
+      "original": "Çeviri",
+      "target": "Translation",
+      "note": "the right side of a translation project",
+      "exact": false
+    },
+    {
+      "id": "gcagff6",
+      "original": "Çevrildi",
+      "target": "translated",
+      "note": "paragraph state",
+      "exact": false
+    },
+    {
+      "id": "gu9x8z4",
+      "original": "Çevrilmemiş",
+      "target": "untranslated",
+      "note": "paragraph state",
+      "exact": false
+    },
+    {
+      "id": "gev5ozc",
+      "original": "Daha önce nasıl çevirmiştim",
+      "target": "How did I translate it before",
+      "note": "UI label (src/lang en.json)",
+      "exact": false
+    },
+    {
+      "id": "gcam0e8",
+      "original": "Denetim",
+      "target": "Audit",
+      "note": "UI label (src/lang en.json)",
+      "exact": false
+    },
+    {
+      "id": "gorihmf",
+      "original": "Derle",
+      "target": "Compile",
+      "note": "command",
+      "exact": false
+    },
+    {
+      "id": "gf51dsm",
+      "original": "Dipnot",
+      "target": "footnote",
+      "note": "",
+      "exact": false
+    },
+    {
+      "id": "g57gb6w",
+      "original": "Dizin",
+      "target": "index",
+      "note": "",
+      "exact": false
+    },
+    {
+      "id": "g0sczwe",
+      "original": "Düğüm",
+      "target": "node",
+      "note": "",
+      "exact": false
+    },
+    {
+      "id": "grj4msq",
+      "original": "Düğüm paneli",
+      "target": "node panel",
+      "note": "",
+      "exact": false
+    },
+    {
+      "id": "gheyery",
+      "original": "E-kitap (EPUB)",
+      "target": "E-book (EPUB)",
+      "note": "UI label (src/lang en.json)",
+      "exact": false
+    },
+    {
+      "id": "g5o9oke",
+      "original": "Etiket",
+      "target": "tag",
+      "note": "",
+      "exact": false
+    },
+    {
+      "id": "gv1ybko",
+      "original": "Filtreyi kaldır",
+      "target": "Clear filter",
+      "note": "UI label (src/lang en.json)",
+      "exact": false
+    },
+    {
+      "id": "gi5u6eq",
+      "original": "Geri bildirim gönder",
+      "target": "Send feedback",
+      "note": "UI label (src/lang en.json)",
+      "exact": false
+    },
+    {
+      "id": "g6tmlop",
+      "original": "Görev",
+      "target": "task",
+      "note": "argument layer",
+      "exact": false
+    },
+    {
+      "id": "gr05pg6",
+      "original": "Görevler",
+      "target": "Tasks",
+      "note": "UI label (src/lang en.json)",
+      "exact": false
+    },
+    {
+      "id": "gc29mo5",
+      "original": "Güncellemeleri denetle",
+      "target": "Check for updates",
+      "note": "UI label (src/lang en.json)",
+      "exact": false
+    },
+    {
+      "id": "gxcb0il",
+      "original": "Güncellemeleri otomatik denetle",
+      "target": "Check for updates automatically",
+      "note": "UI label (src/lang en.json)",
+      "exact": false
+    },
+    {
+      "id": "gsanc1f",
+      "original": "Harfleri tam eşle",
+      "target": "Match letters exactly",
+      "note": "UI label (src/lang en.json)",
+      "exact": false
+    },
+    {
+      "id": "gmvmqi0",
+      "original": "Harita",
+      "target": "map",
+      "note": "the map in the middle of the window",
+      "exact": false
+    },
+    {
+      "id": "gepz95l",
+      "original": "İddia",
+      "target": "claim",
+      "note": "argument layer",
+      "exact": false
+    },
+    {
+      "id": "gayxnfp",
+      "original": "İndir",
+      "target": "Download",
+      "note": "UI label (src/lang en.json)",
+      "exact": false
+    },
+    {
+      "id": "gxwxpjj",
+      "original": "İş listesi",
+      "target": "Work queue",
+      "note": "left pane",
+      "exact": false
+    },
+    {
+      "id": "ga1e2m7",
+      "original": "Karşılık",
+      "target": "Translation",
+      "note": "UI label (src/lang en.json)",
+      "exact": false
+    },
+    {
+      "id": "gnl1fh4",
+      "original": "Kategori",
+      "target": "category",
+      "note": "",
+      "exact": false
+    },
+    {
+      "id": "gcmm6d1",
+      "original": "Kategoriler",
+      "target": "Categories",
+      "note": "UI label (src/lang en.json)",
+      "exact": false
+    },
+    {
+      "id": "gzj1ael",
+      "original": "Kayıp",
+      "target": "missing",
+      "note": "paragraph state",
+      "exact": false
+    },
+    {
+      "id": "g6tj2ti",
+      "original": "Kaynakça",
+      "target": "bibliography",
+      "note": "",
+      "exact": false
+    },
+    {
+      "id": "g1a0a76",
+      "original": "Kendi kuralım",
+      "target": "My own rules",
+      "note": "UI label (src/lang en.json)",
+      "exact": false
+    },
+    {
+      "id": "gnu8hha",
+      "original": "Kılavuz",
+      "target": "User guide; guide",
+      "note": "Help menu item: User guide",
+      "exact": false
+    },
+    {
+      "id": "gc4n49i",
+      "original": "Kısım",
+      "target": "part",
+      "note": "book plan level above chapters",
+      "exact": false
+    },
+    {
+      "id": "ge4b0w1",
+      "original": "Kitabın ötesinde",
+      "target": "Beyond the book",
+      "note": "UI label (src/lang en.json)",
+      "exact": false
+    },
+    {
+      "id": "ghmuyxb",
+      "original": "Kitap planı",
+      "target": "Book plan",
+      "note": "left pane",
+      "exact": false
+    },
+    {
+      "id": "gdnnekx",
+      "original": "Kurtarma",
+      "target": "recovery",
+      "note": "",
+      "exact": false
+    },
+    {
+      "id": "g0hhcwu",
+      "original": "Markdown olarak kopyala",
+      "target": "Copy as Markdown",
+      "note": "UI label (src/lang en.json)",
+      "exact": false
+    },
+    {
+      "id": "gxyptda",
+      "original": "Mentegraf'ınkine dön",
+      "target": "Back to Mentegraf's own",
+      "note": "UI label (src/lang en.json)",
+      "exact": false
+    },
+    {
+      "id": "gmvrj0v",
+      "original": "Metin bölmesi",
+      "target": "text pane",
+      "note": "",
+      "exact": false
+    },
+    {
+      "id": "g66pzh1",
+      "original": "Metin oluştur",
+      "target": "Create text",
+      "note": "UI label (src/lang en.json)",
+      "exact": false
+    },
+    {
+      "id": "gjwhsaa",
+      "original": "Metin şablonları",
+      "target": "Text templates",
+      "note": "UI label (src/lang en.json)",
+      "exact": false
+    },
+    {
+      "id": "gmwd1dx",
+      "original": "Metni aç",
+      "target": "Open text",
+      "note": "UI label (src/lang en.json)",
+      "exact": false
+    },
+    {
+      "id": "gvms7ii",
+      "original": "Olduğu gibi",
+      "target": "as is",
+      "note": "UI label (src/lang en.json)",
+      "exact": false
+    },
+    {
+      "id": "gd5bs78",
+      "original": "Orijinal",
+      "target": "Original",
+      "note": "UI label (src/lang en.json)",
+      "exact": false
+    },
+    {
+      "id": "gd49dmp",
+      "original": "Orijinal değişti",
+      "target": "Original changed",
+      "note": "UI label (src/lang en.json)",
+      "exact": false
+    },
+    {
+      "id": "giku6t5",
+      "original": "Orijinali yeniden içe aktar",
+      "target": "Re-import the Original",
+      "note": "UI label (src/lang en.json)",
+      "exact": false
+    },
+    {
+      "id": "gqf32t0",
+      "original": "Otomatik kaydet",
+      "target": "Auto-save",
+      "note": "File menu",
+      "exact": false
+    },
+    {
+      "id": "gao8fx5",
+      "original": "Önerileri getir",
+      "target": "Get suggestions",
+      "note": "UI label (src/lang en.json)",
+      "exact": false
+    },
+    {
+      "id": "gx4tlo7",
+      "original": "Özet",
+      "target": "Brief",
+      "note": "UI label (src/lang en.json)",
+      "exact": false
+    },
+    {
+      "id": "gqn78ct",
+      "original": "Pasaj",
+      "target": "passage",
+      "note": "",
+      "exact": false
+    },
+    {
+      "id": "g4v2e1z",
+      "original": "Pasaja git",
+      "target": "Go to passage",
+      "note": "UI label (src/lang en.json)",
+      "exact": false
+    },
+    {
+      "id": "g5vhnft",
+      "original": "Proje klasörü",
+      "target": "project folder",
+      "note": "",
+      "exact": false
+    },
+    {
+      "id": "grn3r8n",
+      "original": "Resim",
+      "target": "Picture",
+      "note": "UI label (src/lang en.json)",
+      "exact": false
+    },
+    {
+      "id": "g60ki11",
+      "original": "Resim yazısı",
+      "target": "caption",
+      "note": "",
+      "exact": false
+    },
+    {
+      "id": "gp1k4cu",
+      "original": "Sınıflandırma",
+      "target": "Classification",
+      "note": "UI label (src/lang en.json)",
+      "exact": false
+    },
+    {
+      "id": "g76ffvi",
+      "original": "Sol araç çubuğu",
+      "target": "left toolbar",
+      "note": "",
+      "exact": false
+    },
+    {
+      "id": "gjv0vre",
+      "original": "Soru",
+      "target": "question",
+      "note": "argument layer",
+      "exact": false
+    },
+    {
+      "id": "gwp3zjq",
+      "original": "Sözcük içinde de ara",
+      "target": "Also inside words",
+      "note": "UI label (src/lang en.json)",
+      "exact": false
+    },
+    {
+      "id": "gja7ybb",
+      "original": "Sözlük",
+      "target": "Glossary; dictionary",
+      "note": "translation module: Glossary; spell checking: dictionary",
+      "exact": false
+    },
+    {
+      "id": "g7yljlw",
+      "original": "Sözlükler",
+      "target": "Dictionaries",
+      "note": "UI label (src/lang en.json)",
+      "exact": false
+    },
+    {
+      "id": "gp5emh7",
+      "original": "Sözlükleri düzenle",
+      "target": "Edit dictionaries",
+      "note": "UI label (src/lang en.json)",
+      "exact": false
+    },
+    {
+      "id": "goujzbb",
+      "original": "Şekil",
+      "target": "Figure",
+      "note": "",
+      "exact": false
+    },
+    {
+      "id": "go0v1w8",
+      "original": "Şununla değiştir",
+      "target": "Replace with",
+      "note": "UI label (src/lang en.json)",
+      "exact": false
+    },
+    {
+      "id": "gxjmuq7",
+      "original": "şüpheli",
+      "target": "suspicious",
+      "note": "UI label (src/lang en.json)",
+      "exact": false
+    },
+    {
+      "id": "gmngxby",
+      "original": "Tablo",
+      "target": "Table",
+      "note": "UI label (src/lang en.json)",
+      "exact": false
+    },
+    {
+      "id": "giferuy",
+      "original": "Taslak",
+      "target": "Draft",
+      "note": "UI label (src/lang en.json)",
+      "exact": false
+    },
+    {
+      "id": "gtvuwu6",
+      "original": "tek Markdown dosyası",
+      "target": "Single Markdown file",
+      "note": "UI label (src/lang en.json)",
+      "exact": false
+    },
+    {
+      "id": "gylerol",
+      "original": "Terim dizini",
+      "target": "Index of terms",
+      "note": "",
+      "exact": false
+    },
+    {
+      "id": "g7m64aj",
+      "original": "Tür raporu",
+      "target": "Type Report",
+      "note": "UI label (src/lang en.json)",
+      "exact": false
+    },
+    {
+      "id": "g0nd9nz",
+      "original": "Varsayılan yap",
+      "target": "Make default",
+      "note": "UI label (src/lang en.json)",
+      "exact": false
+    },
+    {
+      "id": "glgulb8",
+      "original": "Word kitabında listeler ve dizinler",
+      "target": "Lists and indexes in a Word book",
+      "note": "UI label (src/lang en.json)",
+      "exact": false
+    },
+    {
+      "id": "gln0ls7",
+      "original": "Word şablonu",
+      "target": "Word template",
+      "note": "UI label (src/lang en.json)",
+      "exact": false
+    },
+    {
+      "id": "g7xvgaq",
+      "original": "Yalnız çevrilmiş",
+      "target": "Translated only",
+      "note": "UI label (src/lang en.json)",
+      "exact": false
+    },
+    {
+      "id": "gz5cbrd",
+      "original": "Yardım",
+      "target": "Help",
+      "note": "UI label (src/lang en.json)",
+      "exact": false
+    },
+    {
+      "id": "gmttaan",
+      "original": "Yazım denetimi",
+      "target": "Spell checking",
+      "note": "UI label (src/lang en.json)",
+      "exact": false
+    },
+    {
+      "id": "gz5v9p8",
+      "original": "Yedek",
+      "target": "backup",
+      "note": "",
+      "exact": false
+    },
+    {
+      "id": "grennwe",
+      "original": "Yeni çeviri projesi",
+      "target": "New Translation Project",
+      "note": "UI label (src/lang en.json)",
+      "exact": false
+    },
+    {
+      "id": "g8odm8c",
+      "original": "Yeni proje",
+      "target": "New Project",
+      "note": "UI label (src/lang en.json)",
+      "exact": false
+    },
+    {
+      "id": "gc7svc72e",
+      "original": "Pasaj kimliği",
+      "target": "passage id",
+      "note": "",
+      "exact": false
+    },
+    {
+      "id": "gs1n1kxce",
+      "original": "Desteklendi",
+      "target": "Supported",
+      "note": "claim status",
+      "exact": false
+    },
+    {
+      "id": "g96j7rb54",
+      "original": "Tez",
+      "target": "Thesis",
+      "note": "claim status",
+      "exact": true
+    },
+    {
+      "id": "gn4zgh4tm",
+      "original": "Tartışmalı",
+      "target": "Contested",
+      "note": "claim status",
+      "exact": false
+    },
+    {
+      "id": "g2n3g34xq",
+      "original": "Bırakıldı",
+      "target": "Dropped",
+      "note": "claim status",
+      "exact": false
+    },
+    {
+      "id": "gkucsbof8",
+      "original": "Yanıtlandı",
+      "target": "Answered",
+      "note": "question status",
+      "exact": false
+    },
+    {
+      "id": "g8j88oqub",
+      "original": "Gözden geçirme",
+      "target": "Revision",
+      "note": "chapter status",
+      "exact": false
+    },
+    {
+      "id": "gjaapdbl5",
+      "original": "Şüpheli sözcük",
+      "target": "suspicious word",
+      "note": "",
+      "exact": false
+    }
+  ]
+}

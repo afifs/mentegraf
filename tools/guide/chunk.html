@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="tr">
+<html lang="$lang$">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -10,11 +10,11 @@
 <body>
 <header class="mg-header">
   <a class="mg-brand" href="index.html"><img class="mg-logo" src="../logo.png" alt="Mentegraf" /><span>$title$</span></a>
-  <nav class="mg-header-links"><a href="../en/" hreflang="en">English</a> <a href="https://www.afifsay.org/">afifsay.org</a></nav>
+  <nav class="mg-header-links"><a class="mg-other" href="../$mg-other$/MG-OTHER-PAGE" hreflang="$mg-other$">$mg-other-label$</a> <a href="https://www.afifsay.org/">afifsay.org</a></nav>
 </header>
 <div class="mg-layout">
-<nav class="mg-sidebar" aria-label="İçindekiler">
-<p class="mg-sidebar-title"><a href="index.html">İçindekiler</a></p>
+<nav class="mg-sidebar" aria-label="$mg-contents$">
+<p class="mg-sidebar-title"><a href="index.html">$mg-contents$</a></p>
 <!--MG-TOC-->
 </nav>
 <main class="mg-main">
@@ -26,7 +26,7 @@ $body$
 </nav>
 $else$
 <h1>$title$</h1>
-<p class="mg-lead">Mentegraf’ın kullanma kılavuzu. Kılavuzun kendisi de bir Mentegraf projesidir: aynı metinlerden Word ve EPUB olarak da derlenir. Bir bölüm seçin.</p>
+<p class="mg-lead">$mg-lead$</p>
 <div class="mg-home">
 <!--MG-TOC-->
 </div>

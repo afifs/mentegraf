@@ -11,3 +11,6 @@ package-lock.json
 
 # the guide site, built by tools/build-guide-site.js
 /site/
+
+# a Mentegraf project's own backups
+.mentegraf/backups/
